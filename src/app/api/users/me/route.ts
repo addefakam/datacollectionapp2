@@ -22,6 +22,7 @@ export async function GET() {
         role: true,
         assignedSubCity: true,
         assignedArea: true,
+        allowedTabs: true,
       },
     });
 

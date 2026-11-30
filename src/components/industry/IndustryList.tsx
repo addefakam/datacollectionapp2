@@ -92,8 +92,10 @@ interface Industry {
   ownershipType: string;
   hasEia: boolean;
   hasEmp: boolean;
+  hasEa: boolean;
   eiaApprovalDate: string | null;
   empApprovalDate: string | null;
+  eaApprovalDate: string | null;
   currentStatus: string;
   employeeCount: number;
   maleEmployees: number;
@@ -117,8 +119,10 @@ interface EditForm {
   ownershipType: string;
   hasEia: string;
   hasEmp: string;
+  hasEa: string;
   eiaApprovalDate: string;
   empApprovalDate: string;
+  eaApprovalDate: string;
   currentStatus: string;
   employeeCount: string;
   maleEmployees: string;
@@ -143,7 +147,7 @@ const INDUSTRY_COLUMNS: ColumnDef[] = [
   { key: 'werreda', label: 'Werreda' },
   { key: 'licenseNo', label: 'License No' },
   { key: 'ownership', label: 'Ownership' },
-  { key: 'eia', label: 'EIA / EMP' },
+  { key: 'eia', label: 'EIA / EMP / EA' },
   { key: 'status', label: 'Status' },
   { key: 'employees', label: 'Employees' },
   { key: 'capital', label: 'Capital (ETB)' },
@@ -263,8 +267,10 @@ export default function IndustryList({ refreshTrigger }: IndustryListProps) {
       ownershipType: item.ownershipType,
       hasEia: item.hasEia ? 'yes' : 'no',
       hasEmp: item.hasEmp ? 'yes' : 'no',
+      hasEa: item.hasEa ? 'yes' : 'no',
       eiaApprovalDate: item.eiaApprovalDate ? item.eiaApprovalDate.slice(0, 10) : '',
       empApprovalDate: item.empApprovalDate ? item.empApprovalDate.slice(0, 10) : '',
+      eaApprovalDate: item.eaApprovalDate ? item.eaApprovalDate.slice(0, 10) : '',
       currentStatus: item.currentStatus === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE',
       employeeCount: String(item.employeeCount),
       maleEmployees: String(item.maleEmployees || ''),
@@ -289,8 +295,10 @@ export default function IndustryList({ refreshTrigger }: IndustryListProps) {
         startupCapital: editForm.startupCapital === '' ? null : Number(editForm.startupCapital),
         hasEia: editForm.hasEia === 'yes',
         hasEmp: editForm.hasEmp === 'yes',
+        hasEa: editForm.hasEa === 'yes',
         eiaApprovalDate: editForm.eiaApprovalDate || null,
         empApprovalDate: editForm.empApprovalDate || null,
+        eaApprovalDate: editForm.eaApprovalDate || null,
         currentStatus: editForm.currentStatus,
         ...(customQs.length > 0 ? { customAnswers: sanitizeCustomAnswers(customQs, editCustom) } : {}),
       };
@@ -477,7 +485,7 @@ export default function IndustryList({ refreshTrigger }: IndustryListProps) {
                     {colVis.isVisible('werreda') && (<TableHead className="font-semibold uppercase tracking-wider text-[10px] text-teal-900/60">Werreda</TableHead>)}
                     {colVis.isVisible('licenseNo') && (<TableHead className="font-semibold uppercase tracking-wider text-[10px] text-teal-900/60">License No</TableHead>)}
                     {colVis.isVisible('ownership') && (<TableHead className="font-semibold uppercase tracking-wider text-[10px] text-teal-900/60">Ownership</TableHead>)}
-                    {colVis.isVisible('eia') && (<TableHead className="font-semibold uppercase tracking-wider text-[10px] text-teal-900/60">EIA / EMP</TableHead>)}
+                    {colVis.isVisible('eia') && (<TableHead className="font-semibold uppercase tracking-wider text-[10px] text-teal-900/60">EIA / EMP / EA</TableHead>)}
                     {colVis.isVisible('status') && (<TableHead className="font-semibold uppercase tracking-wider text-[10px] text-teal-900/60">Status</TableHead>)}
                     {colVis.isVisible('employees') && (<TableHead className="text-center font-semibold uppercase tracking-wider text-[10px] text-teal-900/60">Employees</TableHead>)}
                     {colVis.isVisible('capital') && (<TableHead className="text-right font-semibold uppercase tracking-wider text-[10px] text-teal-900/60">Capital (ETB)</TableHead>)}
@@ -513,12 +521,13 @@ export default function IndustryList({ refreshTrigger }: IndustryListProps) {
                           <div className="flex items-center gap-1">
                             <span className={`inline-flex items-center rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${item.hasEia ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-400'}`}>EIA {item.hasEia ? '✓' : '✗'}</span>
                             <span className={`inline-flex items-center rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${item.hasEmp ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-400'}`}>EMP {item.hasEmp ? '✓' : '✗'}</span>
+                            <span className={`inline-flex items-center rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${item.hasEa ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-400'}`}>EA {item.hasEa ? '✓' : '✗'}</span>
                           </div>
-                          {(item.hasEia && item.eiaApprovalDate) || (item.hasEmp && item.empApprovalDate) ? (
+                          {(item.hasEia && item.eiaApprovalDate) || (item.hasEmp && item.empApprovalDate) || (item.hasEa && item.eaApprovalDate) ? (
                             <p className="mt-0.5 text-[10px] leading-tight text-muted-foreground">
                               {item.hasEia && item.eiaApprovalDate && <span>EIA {fmtDate(item.eiaApprovalDate)}</span>}
-                              {item.hasEia && item.eiaApprovalDate && item.hasEmp && item.empApprovalDate && <span> · </span>}
-                              {item.hasEmp && item.empApprovalDate && <span>EMP {fmtDate(item.empApprovalDate)}</span>}
+                              {item.hasEmp && item.empApprovalDate && <span>{item.hasEia && item.eiaApprovalDate ? ' · ' : ''}EMP {fmtDate(item.empApprovalDate)}</span>}
+                              {item.hasEa && item.eaApprovalDate && <span>{(item.hasEia && item.eiaApprovalDate) || (item.hasEmp && item.empApprovalDate) ? ' · ' : ''}EA {fmtDate(item.eaApprovalDate)}</span>}
                             </p>
                           ) : null}
                         </TableCell>
@@ -616,12 +625,15 @@ export default function IndustryList({ refreshTrigger }: IndustryListProps) {
                         <span className={`inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[9px] font-semibold ${item.hasEmp ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-400'}`}>
                           {item.hasEmp ? <Check className="h-2.5 w-2.5" /> : <X className="h-2.5 w-2.5" />} EMP
                         </span>
+                        <span className={`inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[9px] font-semibold ${item.hasEa ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-400'}`}>
+                          {item.hasEa ? <Check className="h-2.5 w-2.5" /> : <X className="h-2.5 w-2.5" />} EA
+                        </span>
                       </div>
-                      {(item.hasEia && item.eiaApprovalDate) || (item.hasEmp && item.empApprovalDate) ? (
+                      {(item.hasEia && item.eiaApprovalDate) || (item.hasEmp && item.empApprovalDate) || (item.hasEa && item.eaApprovalDate) ? (
                         <p className="text-[9px] leading-tight text-muted-foreground">
                           {item.hasEia && item.eiaApprovalDate && <span>EIA {fmtDate(item.eiaApprovalDate)}</span>}
-                          {item.hasEia && item.eiaApprovalDate && item.hasEmp && item.empApprovalDate && <span> · </span>}
-                          {item.hasEmp && item.empApprovalDate && <span>EMP {fmtDate(item.empApprovalDate)}</span>}
+                          {item.hasEmp && item.empApprovalDate && <span>{item.hasEia && item.eiaApprovalDate ? ' · ' : ''}EMP {fmtDate(item.empApprovalDate)}</span>}
+                          {item.hasEa && item.eaApprovalDate && <span>{(item.hasEia && item.eiaApprovalDate) || (item.hasEmp && item.empApprovalDate) ? ' · ' : ''}EA {fmtDate(item.eaApprovalDate)}</span>}
                         </p>
                       ) : null}
                     </div>
@@ -760,6 +772,15 @@ export default function IndustryList({ refreshTrigger }: IndustryListProps) {
                         {viewItem.empApprovalDate && <span className="text-[10px] text-muted-foreground">{fmtDate(viewItem.empApprovalDate)}</span>}
                         <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${viewItem.hasEmp ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-500'}`}>
                           {viewItem.hasEmp ? <><Check className="h-3 w-3" /> Yes / Eyee</> : <><X className="h-3 w-3" /> No / Lakki</>}
+                        </span>
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between px-3 py-2.5">
+                      <span className="text-xs text-muted-foreground">EA — Environmental Audit</span>
+                      <span className="flex items-center gap-2">
+                        {viewItem.eaApprovalDate && <span className="text-[10px] text-muted-foreground">{fmtDate(viewItem.eaApprovalDate)}</span>}
+                        <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${viewItem.hasEa ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-500'}`}>
+                          {viewItem.hasEa ? <><Check className="h-3 w-3" /> Yes / Eyee</> : <><X className="h-3 w-3" /> No / Lakki</>}
                         </span>
                       </span>
                     </div>
@@ -932,6 +953,22 @@ export default function IndustryList({ refreshTrigger }: IndustryListProps) {
                       <div className="space-y-2">
                         <Label htmlFor="edit-emp-date" className="text-xs">EMP Date of Approval</Label>
                         <Input id="edit-emp-date" type="date" value={editForm.empApprovalDate} onChange={(e) => setEditForm({ ...editForm, empApprovalDate: e.target.value })} className="text-sm" />
+                      </div>
+                    )}
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-xs">EA — Environmental Audit</Label>
+                    <Select value={editForm.hasEa} onValueChange={(v) => setEditForm({ ...editForm, hasEa: v })}>
+                      <SelectTrigger className="text-sm"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="yes">Yes / Eyee</SelectItem>
+                        <SelectItem value="no">No / Lakki</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    {editForm.hasEa === 'yes' && (
+                      <div className="space-y-2">
+                        <Label htmlFor="edit-ea-date" className="text-xs">EA Date of Approval</Label>
+                        <Input id="edit-ea-date" type="date" value={editForm.eaApprovalDate} onChange={(e) => setEditForm({ ...editForm, eaApprovalDate: e.target.value })} className="text-sm" />
                       </div>
                     )}
                   </div>

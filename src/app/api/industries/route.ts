@@ -31,8 +31,10 @@ export async function POST(request: NextRequest) {
       ownershipType,
       hasEia,
       hasEmp,
+      hasEa,
       eiaApprovalDate,
       empApprovalDate,
+      eaApprovalDate,
       currentStatus,
       employeeCount,
       maleEmployees,
@@ -81,15 +83,19 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: sex.error }, { status: 400 });
     }
 
-    // Approval dates follow the questionnaire: a required EIA/EMP approval date
-    // must be present when the corresponding question is answered "Yes".
+    // Approval dates follow the questionnaire: a required EIA/EMP/EA approval
+    // date must be present when the corresponding question is answered "Yes".
     const eiaDate = toDate(eiaApprovalDate);
     const empDate = toDate(empApprovalDate);
+    const eaDate = toDate(eaApprovalDate);
     if (eiaDate == null && need('eiaApprovalDate') && toBool(hasEia)) {
       return NextResponse.json({ error: 'EIA Date of Approval is required when EIA is Yes' }, { status: 400 });
     }
     if (empDate == null && need('empApprovalDate') && toBool(hasEmp)) {
       return NextResponse.json({ error: 'EMP Date of Approval is required when EMP is Yes' }, { status: 400 });
+    }
+    if (eaDate == null && need('eaApprovalDate') && toBool(hasEa)) {
+      return NextResponse.json({ error: 'EA Date of Approval is required when EA is Yes' }, { status: 400 });
     }
     const status = currentStatus === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE';
 
@@ -129,8 +135,10 @@ export async function POST(request: NextRequest) {
         ownershipType,
         hasEia: toBool(hasEia),
         hasEmp: toBool(hasEmp),
+        hasEa: toBool(hasEa),
         eiaApprovalDate: eiaDate,
         empApprovalDate: empDate,
+        eaApprovalDate: eaDate,
         currentStatus: status,
         employeeCount: Math.round(employees),
         maleEmployees: sex.male,

@@ -38,9 +38,12 @@ import {
   Calendar,
   Plus,
   X,
+  KeyRound,
+  LayoutGrid,
 } from 'lucide-react';
 import { signOut } from 'next-auth/react';
 import { useSettings } from '@/components/SettingsProvider';
+import { GRANTABLE_GROUPS, parseAllowedTabs } from '@/lib/nav-tabs';
 
 interface UserData {
   id: string;
@@ -49,6 +52,7 @@ interface UserData {
   role: string;
   assignedSubCity?: string | null;
   assignedArea?: string | null;
+  allowedTabs?: string | null;
   createdAt: string;
 }
 
@@ -92,6 +96,17 @@ export default function AdminPanel() {
   const [newSubCity, setNewSubCity] = useState('');
   const [newArea, setNewArea] = useState('');
   const [createdUser, setCreatedUser] = useState<NewUserResponse | null>(null);
+
+  // Sidebar tab permissions for the new user: default visibility or an exact
+  // set of granted tabs (module → sub-tab tree).
+  const [newUseCustomTabs, setNewUseCustomTabs] = useState(false);
+  const [newAllowedTabs, setNewAllowedTabs] = useState<Record<string, boolean>>({});
+
+  // Inline permission editor for an existing user
+  const [permUserId, setPermUserId] = useState<string | null>(null);
+  const [permUseCustom, setPermUseCustom] = useState(false);
+  const [permTabs, setPermTabs] = useState<Record<string, boolean>>({});
+  const [permSaving, setPermSaving] = useState(false);
 
   // Edit state (general assignment)
   const [editSubCity, setEditSubCity] = useState('');
@@ -153,6 +168,13 @@ export default function AdminPanel() {
     e.preventDefault();
     if (!newName || !newUsername || !newPassword) return;
 
+    // Custom permission mode requires at least one selected tab.
+    const granted = Object.entries(newAllowedTabs).filter(([, v]) => v).map(([k]) => k);
+    if (newUseCustomTabs && granted.length === 0) {
+      toast({ title: 'No Tab Selected', description: 'Pick at least one tab, or keep the default access.', variant: 'destructive' });
+      return;
+    }
+
     setCreating(true);
     try {
       const res = await fetch('/api/users', {
@@ -164,6 +186,7 @@ export default function AdminPanel() {
           password: newPassword,
           assignedSubCity: newSubCity || null,
           assignedArea: newArea || null,
+          ...(newUseCustomTabs ? { allowedTabs: granted } : {}),
         }),
       });
 
@@ -179,6 +202,8 @@ export default function AdminPanel() {
       setNewPassword('');
       setNewSubCity('');
       setNewArea('');
+      setNewUseCustomTabs(false);
+      setNewAllowedTabs({});
       fetchUsers();
       toast({ title: 'Walitti Qabaa Daataa', description: `Credentials for ${user.name} are ready to share.` });
     } catch (error) {
@@ -189,6 +214,44 @@ export default function AdminPanel() {
       });
     } finally {
       setCreating(false);
+    }
+  };
+
+  /** Open the inline tab-permission editor pre-filled with the user's grant. */
+  const openPermEditor = (u: UserData) => {
+    setPermUserId(u.id);
+    const granted = parseAllowedTabs(u.allowedTabs ?? null);
+    setPermUseCustom(granted != null);
+    const checked: Record<string, boolean> = {};
+    for (const key of granted ?? []) checked[key] = true;
+    setPermTabs(checked);
+  };
+
+  /** Save the edited grant — unchecking "Restrict" resets to default access. */
+  const savePermEditor = async (userId: string) => {
+    const granted = Object.entries(permTabs).filter(([, v]) => v).map(([k]) => k);
+    if (permUseCustom && granted.length === 0) {
+      toast({ title: 'No Tab Selected', description: 'Pick at least one tab, or switch back to default access.', variant: 'destructive' });
+      return;
+    }
+    setPermSaving(true);
+    try {
+      const res = await fetch(`/api/users/${userId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ allowedTabs: permUseCustom ? granted : null }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || 'Failed to save permissions');
+      }
+      setPermUserId(null);
+      fetchUsers();
+      toast({ title: 'Permissions Saved', description: 'Sidebar tabs updated — applies the next time this user opens the app.' });
+    } catch (error) {
+      toast({ title: 'Error', description: error instanceof Error ? error.message : 'Failed to save permissions', variant: 'destructive' });
+    } finally {
+      setPermSaving(false);
     }
   };
 
@@ -385,6 +448,75 @@ export default function AdminPanel() {
     </>
   );
 
+  // Sidebar tab permission tree: check a module to grant every tab under it,
+  // or check individual tabs for a fine-grained grant.
+  const togglePermGroup = (
+    groupKey: string,
+    checked: boolean,
+    setter: React.Dispatch<React.SetStateAction<Record<string, boolean>>>
+  ) => {
+    setter((prev) => {
+      const next = { ...prev };
+      const group = GRANTABLE_GROUPS.find((g) => g.key === groupKey);
+      for (const item of group?.items ?? []) next[item.tab] = checked;
+      return next;
+    });
+  };
+
+  const togglePermTab = (
+    tab: string,
+    setter: React.Dispatch<React.SetStateAction<Record<string, boolean>>>
+  ) => setter((prev) => ({ ...prev, [tab]: !prev[tab] }));
+
+  const renderPermPicker = (
+    tabs: Record<string, boolean>,
+    setter: React.Dispatch<React.SetStateAction<Record<string, boolean>>>
+  ) => (
+    <div className="space-y-1.5">
+      {GRANTABLE_GROUPS.map((g) => {
+        const allChecked = g.items.every((i) => tabs[i.tab]);
+        const someChecked = g.items.some((i) => tabs[i.tab]);
+        return (
+          <div key={g.key} className="rounded-md border p-2">
+            <label className="mb-1.5 flex cursor-pointer items-center gap-2 text-xs font-medium">
+              <input
+                type="checkbox"
+                checked={allChecked}
+                ref={(el) => {
+                  if (el) el.indeterminate = someChecked && !allChecked;
+                }}
+                onChange={() => togglePermGroup(g.key, !allChecked, setter)}
+                className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+              />
+              {g.label}
+              {someChecked && (
+                <Badge variant="secondary" className="ml-auto text-[10px]">
+                  {g.items.filter((i) => tabs[i.tab]).length}/{g.items.length}
+                </Badge>
+              )}
+            </label>
+            <div className="ml-5 grid grid-cols-2 gap-1 sm:grid-cols-3">
+              {g.items.map((i) => (
+                <label key={i.tab} className="flex cursor-pointer items-center gap-1.5 text-[11px]">
+                  <input
+                    type="checkbox"
+                    checked={!!tabs[i.tab]}
+                    onChange={() => togglePermTab(i.tab, setter)}
+                    className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                  />
+                  <span className="truncate" title={i.adminOnly ? `${i.label} (admin page)` : i.label}>{i.label}</span>
+                  {i.adminOnly && (
+                    <span className="shrink-0 rounded bg-emerald-100 px-1 text-[8px] font-semibold uppercase text-emerald-700">Admin</span>
+                  )}
+                </label>
+              ))}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+
   // Get assignments for a collector grouped by meeting
   const getCollectorMeetingAssignments = (collectorId: string) => {
     const collectorAssignments = assignments.filter((a) => a.collectorId === collectorId);
@@ -452,6 +584,41 @@ export default function AdminPanel() {
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {renderAreaSelects(newSubCity, newArea, setNewSubCity, setNewArea, 'w-full rounded-md border bg-background px-3 py-2 text-sm')}
             </div>
+
+            {/* Sidebar tab access — default or an exact module → sub-tab grant */}
+            <div className="space-y-2 rounded-lg border p-3">
+              <div className="flex items-center gap-2">
+                <LayoutGrid className="h-4 w-4 text-emerald-600" />
+                <Label className="text-sm font-semibold">Sidebar Tab Access</Label>
+              </div>
+              <p className="text-[11px] leading-snug text-muted-foreground">
+                Default access shows the standard collector tabs. Pick “Custom” to grant specific tabs — select a module, then any tab under it.
+              </p>
+              <div className="flex flex-wrap gap-4 text-xs">
+                <label className="flex cursor-pointer items-center gap-2">
+                  <input
+                    type="radio"
+                    name="new-tab-mode"
+                    checked={!newUseCustomTabs}
+                    onChange={() => setNewUseCustomTabs(false)}
+                    className="accent-emerald-600"
+                  />
+                  Default access
+                </label>
+                <label className="flex cursor-pointer items-center gap-2">
+                  <input
+                    type="radio"
+                    name="new-tab-mode"
+                    checked={newUseCustomTabs}
+                    onChange={() => setNewUseCustomTabs(true)}
+                    className="accent-emerald-600"
+                  />
+                  Custom — pick tabs
+                </label>
+              </div>
+              {newUseCustomTabs && renderPermPicker(newAllowedTabs, setNewAllowedTabs)}
+            </div>
+
             <Button type="submit" className="w-full bg-emerald-600 hover:bg-emerald-700" disabled={creating}>
               {creating ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Creating...</> : 'Walitti Qabaa Daataa'}
             </Button>
@@ -489,6 +656,8 @@ export default function AdminPanel() {
               {users.map((u) => {
                 const meetingAssignments = getCollectorMeetingAssignments(u.id);
                 const isAssigningMeeting = assigningCollectorId === u.id;
+                const grantedTabs = parseAllowedTabs(u.allowedTabs ?? null);
+                const isEditingPerms = permUserId === u.id;
 
                 return (
                   <div key={u.id} className="rounded-lg border p-3">
@@ -510,6 +679,16 @@ export default function AdminPanel() {
                             )}
                           </div>
                         )}
+                        {u.role !== 'ADMIN' && (
+                          <div className="mt-0.5 flex items-center gap-1.5 text-[10px]">
+                            <KeyRound className="h-3 w-3 text-slate-400" />
+                            {grantedTabs ? (
+                              <span className="font-medium text-emerald-600">{grantedTabs.length} tab{grantedTabs.length !== 1 ? 's' : ''} granted</span>
+                            ) : (
+                              <span className="text-slate-400">Default tabs</span>
+                            )}
+                          </div>
+                        )}
                       </div>
                       <div className="flex items-center gap-1 shrink-0">
                         {u.role !== 'ADMIN' && (
@@ -519,6 +698,9 @@ export default function AdminPanel() {
                             </Button>
                             <Button variant="ghost" size="icon" className="h-8 w-8 text-violet-500 hover:text-violet-600" onClick={() => openMeetingAssignment(u.id)} title="Assign woreda for meeting">
                               <Calendar className="h-4 w-4" />
+                            </Button>
+                            <Button variant="ghost" size="icon" className="h-8 w-8 text-emerald-600 hover:text-emerald-700" onClick={() => openPermEditor(u)} title="Edit tab permissions">
+                              <KeyRound className="h-4 w-4" />
                             </Button>
                             <Button variant="ghost" size="icon" className="h-8 w-8 text-red-500 hover:text-red-600" onClick={() => setDeleteId(u.id)}>
                               <Trash2 className="h-4 w-4" />
@@ -538,6 +720,56 @@ export default function AdminPanel() {
                         <div className="flex gap-2">
                           <Button size="sm" className="text-xs h-7 bg-emerald-600 hover:bg-emerald-700" onClick={() => handleAssign(u.id)}>Save</Button>
                           <Button size="sm" variant="outline" className="text-xs h-7" onClick={() => setEditingId(null)}>Cancel</Button>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Inline tab-permission editor */}
+                    {isEditingPerms && (
+                      <div className="mt-3 space-y-3 border-t pt-3">
+                        <p className="text-xs font-medium text-muted-foreground">Sidebar tab permissions:</p>
+                        <div className="flex flex-wrap gap-4 text-xs">
+                          <label className="flex cursor-pointer items-center gap-2">
+                            <input
+                              type="radio"
+                              name={`perm-mode-${u.id}`}
+                              checked={!permUseCustom}
+                              onChange={() => setPermUseCustom(false)}
+                              className="accent-emerald-600"
+                            />
+                            Default access
+                          </label>
+                          <label className="flex cursor-pointer items-center gap-2">
+                            <input
+                              type="radio"
+                              name={`perm-mode-${u.id}`}
+                              checked={permUseCustom}
+                              onChange={() => setPermUseCustom(true)}
+                              className="accent-emerald-600"
+                            />
+                            Custom — pick tabs
+                          </label>
+                        </div>
+                        {permUseCustom && renderPermPicker(permTabs, setPermTabs)}
+                        <div className="flex items-center gap-2">
+                          <Button
+                            size="sm"
+                            className="h-7 bg-emerald-600 text-xs hover:bg-emerald-700"
+                            disabled={permSaving}
+                            onClick={() => savePermEditor(u.id)}
+                          >
+                            {permSaving ? (
+                              <><Loader2 className="mr-1 h-3 w-3 animate-spin" /> Saving...</>
+                            ) : (
+                              <><Check className="mr-1 h-3 w-3" /> Save Permissions</>
+                            )}
+                          </Button>
+                          <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setPermUserId(null)}>
+                            Close
+                          </Button>
+                          <span className="text-[10px] text-muted-foreground">
+                            Applies the next time this user opens the app.
+                          </span>
                         </div>
                       </div>
                     )}

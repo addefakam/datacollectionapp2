@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useToast } from '@/hooks/use-toast';
 import { Tabs, TabsContent } from '@/components/ui/tabs';
@@ -51,17 +51,70 @@ import { SurveyQuestionsSection } from '@/components/admin/SectorSurveyQuestions
 import SmeQuestionnaireManager from '@/components/smallenterprise/SmeQuestionnaireManager';
 import AnalyticsDashboard from '@/components/admin/AnalyticsDashboard';
 import { AppSidebar, MobileSidebar } from '@/components/admin/ManageSidebar';
+import { NAV_GROUP_DEFS } from '@/lib/nav-tabs';
 import { SettingsProvider } from '@/components/SettingsProvider';
 import { useAuth } from '@/components/AuthProvider';
 import { useOfflineSync } from '@/hooks/useOfflineSync';
 
 export default function Home() {
   const { status } = useSession();
-  const { isAdmin, userName, userId } = useAuth();
+  const { isAdmin, userName, userId, allowedTabs } = useAuth();
   const [activeTab, setActiveTab] = useState('survey');
   const [refreshTrigger, setRefreshTrigger] = useState(0);
   const { isOnline, pendingCount, isSyncing, syncPendingSurveys, saveOffline } = useOfflineSync();
   const { toast } = useToast();
+
+  // Sidebar tab permissions granted by the admin. The session JWT carries the
+  // grant for the instant first paint; /api/users/me refreshes it so permission
+  // changes apply on the next app load without waiting for a new sign-in.
+  const [liveTabs, setLiveTabs] = useState<string[] | null | undefined>(undefined);
+  useEffect(() => {
+    if (status !== 'authenticated') return;
+    let cancelled = false;
+    fetch('/api/users/me')
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error('unavailable'))))
+      .then((d) => {
+        if (cancelled) return;
+        const raw = d.allowedTabs;
+        if (typeof raw === 'string' && raw) {
+          try {
+            const parsed: unknown = JSON.parse(raw);
+            setLiveTabs(Array.isArray(parsed) ? parsed.filter((t) => typeof t === 'string') : null);
+          } catch {
+            setLiveTabs(null);
+          }
+        } else {
+          setLiveTabs(null);
+        }
+      })
+      .catch(() => {
+        // offline / unavailable — keep the session's grant
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [status]);
+  const effectiveTabs = liveTabs !== undefined ? liveTabs : allowedTabs ?? null;
+
+  /** Whether the current user may see a tab — admins always; a granted user
+   *  sees exactly their granted tabs; otherwise the default visibility. */
+  const canView = useCallback(
+    (tab: string) => {
+      if (isAdmin) return true;
+      if (effectiveTabs) return effectiveTabs.includes(tab);
+      return true;
+    },
+    [isAdmin, effectiveTabs]
+  );
+
+  // Landing on (or being left on) a tab the user may not see — move to the
+  // first allowed tab in sidebar order.
+  useEffect(() => {
+    if (status !== 'authenticated') return;
+    if (canView(activeTab)) return;
+    const fallback = NAV_GROUP_DEFS.flatMap((g) => g.items.map((i) => i.tab)).find(canView);
+    if (fallback) setActiveTab(fallback);
+  }, [canView, activeTab, status]);
 
   const handleSurveySubmit = () => {
     setRefreshTrigger((t) => t + 1);
@@ -118,6 +171,7 @@ export default function Home() {
         activeTab={activeTab}
         onSelect={setActiveTab}
         isAdmin={isAdmin}
+        allowedTabs={effectiveTabs}
         userName={userName}
         isOnline={isOnline}
         pendingCount={pendingCount}
@@ -132,7 +186,7 @@ export default function Home() {
         <div className="h-0.5 w-full bg-gradient-to-r from-emerald-600 via-teal-500 to-amber-400" />
         <div className="mx-auto flex w-full max-w-2xl items-center justify-between gap-2 px-3 py-2.5 sm:px-4 sm:py-3">
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-            <MobileSidebar activeTab={activeTab} onSelect={setActiveTab} isAdmin={isAdmin} />
+            <MobileSidebar activeTab={activeTab} onSelect={setActiveTab} isAdmin={isAdmin} allowedTabs={effectiveTabs} />
             <img src="/icon.png" alt="Industry Survey" className="h-8 w-8 shrink-0 rounded-lg sm:h-10 sm:w-10 sm:rounded-xl" />
             <div className="min-w-0">
               <h1 className="truncate text-sm font-bold leading-tight sm:text-lg">
@@ -206,18 +260,20 @@ export default function Home() {
 
           {/* ============ Industry module ============ */}
           <TabsContent value="survey" className="mt-2 sm:mt-3">
-            <IndustrySurveyForm
-              onSubmit={handleSurveySubmit}
-              surveyorName={userName || ''}
-              surveyorId={userId || ''}
-              isOnline={isOnline}
-              onOfflineSave={(data) => saveOffline(data, 'industry')}
-            />
+            {canView('survey') ? (
+              <IndustrySurveyForm
+                onSubmit={handleSurveySubmit}
+                surveyorName={userName || ''}
+                surveyorId={userId || ''}
+                isOnline={isOnline}
+                onOfflineSave={(data) => saveOffline(data, 'industry')}
+              />
+            ) : null}
           </TabsContent>
 
           {/* Industry manage workspace: stats + survey questionnaire + stats
               attribution — records live in their own Records tab (admin) */}
-          {isAdmin && (
+          {canView('indManage') && (
             <TabsContent value="indManage" className="mt-2 sm:mt-3">
               <div className="space-y-4">
                 <IndustryStats />
@@ -227,13 +283,13 @@ export default function Home() {
             </TabsContent>
           )}
 
-          {isAdmin && (
+          {canView('indData') && (
             <TabsContent value="indData" className="mt-2 sm:mt-3">
               <IndustryList refreshTrigger={refreshTrigger} />
             </TabsContent>
           )}
 
-          {isAdmin && (
+          {canView('indStats') && (
             <TabsContent value="indStats" className="mt-2 sm:mt-3">
               <IndustryStats />
             </TabsContent>
@@ -241,18 +297,20 @@ export default function Home() {
 
           {/* ============ Hotel module (legacy, under dropdown) ============ */}
           <TabsContent value="hotelSurvey" className="mt-2 sm:mt-3">
-            <SurveyForm
-              onSubmit={handleSurveySubmit}
-              surveyorName={userName || ''}
-              surveyorId={userId || ''}
-              isOnline={isOnline}
-              onOfflineSave={(data) => saveOffline(data, 'guesthouse')}
-            />
+            {canView('hotelSurvey') ? (
+              <SurveyForm
+                onSubmit={handleSurveySubmit}
+                surveyorName={userName || ''}
+                surveyorId={userId || ''}
+                isOnline={isOnline}
+                onOfflineSave={(data) => saveOffline(data, 'guesthouse')}
+              />
+            ) : null}
           </TabsContent>
 
           {/* Hotel manage workspace: dashboard + survey questionnaire — records
               live in their own Records tab (admin) */}
-          {isAdmin && (
+          {canView('hotelManage') && (
             <TabsContent value="hotelManage" className="mt-2 sm:mt-3">
               <div className="space-y-4">
                 <Dashboard />
@@ -261,13 +319,13 @@ export default function Home() {
             </TabsContent>
           )}
 
-          {isAdmin && (
+          {canView('hotelData') && (
             <TabsContent value="hotelData" className="mt-2 sm:mt-3">
               <DataList refreshTrigger={refreshTrigger} />
             </TabsContent>
           )}
 
-          {isAdmin && (
+          {canView('hotelStats') && (
             <TabsContent value="hotelStats" className="mt-2 sm:mt-3">
               <Dashboard />
             </TabsContent>
@@ -275,18 +333,20 @@ export default function Home() {
 
           {/* ============ Health facility module ============ */}
           <TabsContent value="healthSurvey" className="mt-2 sm:mt-3">
-            <HealthSurveyForm
-              onSubmit={handleSurveySubmit}
-              surveyorName={userName || ''}
-              surveyorId={userId || ''}
-              isOnline={isOnline}
-              onOfflineSave={(data) => saveOffline(data, 'health')}
-            />
+            {canView('healthSurvey') ? (
+              <HealthSurveyForm
+                onSubmit={handleSurveySubmit}
+                surveyorName={userName || ''}
+                surveyorId={userId || ''}
+                isOnline={isOnline}
+                onOfflineSave={(data) => saveOffline(data, 'health')}
+              />
+            ) : null}
           </TabsContent>
 
           {/* Health manage workspace: stats + survey questionnaire — records
               live in their own Records tab (admin) */}
-          {isAdmin && (
+          {canView('healthManage') && (
             <TabsContent value="healthManage" className="mt-2 sm:mt-3">
               <div className="space-y-4">
                 <HealthStats />
@@ -295,13 +355,13 @@ export default function Home() {
             </TabsContent>
           )}
 
-          {isAdmin && (
+          {canView('healthData') && (
             <TabsContent value="healthData" className="mt-2 sm:mt-3">
               <HealthList refreshTrigger={refreshTrigger} />
             </TabsContent>
           )}
 
-          {isAdmin && (
+          {canView('healthStats') && (
             <TabsContent value="healthStats" className="mt-2 sm:mt-3">
               <HealthStats />
             </TabsContent>
@@ -309,18 +369,20 @@ export default function Home() {
 
           {/* ============ Education module ============ */}
           <TabsContent value="eduSurvey" className="mt-2 sm:mt-3">
-            <EducationSurveyForm
-              onSubmit={handleSurveySubmit}
-              surveyorName={userName || ''}
-              surveyorId={userId || ''}
-              isOnline={isOnline}
-              onOfflineSave={(data) => saveOffline(data, 'education')}
-            />
+            {canView('eduSurvey') ? (
+              <EducationSurveyForm
+                onSubmit={handleSurveySubmit}
+                surveyorName={userName || ''}
+                surveyorId={userId || ''}
+                isOnline={isOnline}
+                onOfflineSave={(data) => saveOffline(data, 'education')}
+              />
+            ) : null}
           </TabsContent>
 
           {/* Education manage workspace: stats + survey questionnaire — records
               live in their own Records tab (admin) */}
-          {isAdmin && (
+          {canView('eduManage') && (
             <TabsContent value="eduManage" className="mt-2 sm:mt-3">
               <div className="space-y-4">
                 <EducationStats />
@@ -329,13 +391,13 @@ export default function Home() {
             </TabsContent>
           )}
 
-          {isAdmin && (
+          {canView('eduData') && (
             <TabsContent value="eduData" className="mt-2 sm:mt-3">
               <EducationList refreshTrigger={refreshTrigger} />
             </TabsContent>
           )}
 
-          {isAdmin && (
+          {canView('eduStats') && (
             <TabsContent value="eduStats" className="mt-2 sm:mt-3">
               <EducationStats />
             </TabsContent>
@@ -343,18 +405,20 @@ export default function Home() {
 
           {/* ============ Agriculture module ============ */}
           <TabsContent value="agriSurvey" className="mt-2 sm:mt-3">
-            <AgricultureSurveyForm
-              onSubmit={handleSurveySubmit}
-              surveyorName={userName || ''}
-              surveyorId={userId || ''}
-              isOnline={isOnline}
-              onOfflineSave={(data) => saveOffline(data, 'agriculture')}
-            />
+            {canView('agriSurvey') ? (
+              <AgricultureSurveyForm
+                onSubmit={handleSurveySubmit}
+                surveyorName={userName || ''}
+                surveyorId={userId || ''}
+                isOnline={isOnline}
+                onOfflineSave={(data) => saveOffline(data, 'agriculture')}
+              />
+            ) : null}
           </TabsContent>
 
           {/* Agriculture manage workspace: stats + survey questionnaire — records
               live in their own Records tab (admin) */}
-          {isAdmin && (
+          {canView('agriManage') && (
             <TabsContent value="agriManage" className="mt-2 sm:mt-3">
               <div className="space-y-4">
                 <AgricultureStats />
@@ -363,13 +427,13 @@ export default function Home() {
             </TabsContent>
           )}
 
-          {isAdmin && (
+          {canView('agriData') && (
             <TabsContent value="agriData" className="mt-2 sm:mt-3">
               <AgricultureList refreshTrigger={refreshTrigger} />
             </TabsContent>
           )}
 
-          {isAdmin && (
+          {canView('agriStats') && (
             <TabsContent value="agriStats" className="mt-2 sm:mt-3">
               <AgricultureStats />
             </TabsContent>
@@ -377,39 +441,41 @@ export default function Home() {
 
           {/* ============ Small Enterprise module (MSE initiative) ============ */}
           <TabsContent value="mseSurvey" className="mt-2 sm:mt-3">
-            <SmallEnterpriseSurveyForm
-              onSubmit={handleSurveySubmit}
-              surveyorName={userName || ''}
-              surveyorId={userId || ''}
-              isOnline={isOnline}
-              onOfflineSave={(data) => saveOffline(data, 'small-enterprise')}
-            />
+            {canView('mseSurvey') ? (
+              <SmallEnterpriseSurveyForm
+                onSubmit={handleSurveySubmit}
+                surveyorName={userName || ''}
+                surveyorId={userId || ''}
+                isOnline={isOnline}
+                onOfflineSave={(data) => saveOffline(data, 'small-enterprise')}
+              />
+            ) : null}
           </TabsContent>
 
           {/* Small Enterprise manage workspace: full questionnaire manager —
               modify, add or remove survey questions; records in Records tab,
               performance dashboard on its own tab */}
-          {isAdmin && (
+          {canView('mseManage') && (
             <TabsContent value="mseManage" className="mt-2 sm:mt-3">
               <SmeQuestionnaireManager />
             </TabsContent>
           )}
 
-          {isAdmin && (
+          {canView('mseData') && (
             <TabsContent value="mseData" className="mt-2 sm:mt-3">
               <SmallEnterpriseList refreshTrigger={refreshTrigger} />
             </TabsContent>
           )}
 
           {/* ============ SME establishment targets: set + distribute (admin) ============ */}
-          {isAdmin && (
+          {canView('mseTargets') && (
             <TabsContent value="mseTargets" className="mt-2 sm:mt-3">
               <SmeTargetManager refreshTrigger={refreshTrigger} />
             </TabsContent>
           )}
 
           {/* ============ SME performance dashboard: targets vs actual (admin) ============ */}
-          {isAdmin && (
+          {canView('mseDash') && (
             <TabsContent value="mseDash" className="mt-2 sm:mt-3">
               <SmePerformanceDashboard />
             </TabsContent>
@@ -418,7 +484,7 @@ export default function Home() {
           {/* ============ Bussa Goonofa / Charity initiative — donation campaign ============ */}
 
           {/* ============ Donation campaign: set goal & distribute (admin) ============ */}
-          {isAdmin && (
+          {canView('charityCampaignSet') && (
             <TabsContent value="charityCampaignSet" className="mt-2 sm:mt-3">
               <CampaignGoalForm refreshTrigger={refreshTrigger} />
             </TabsContent>
@@ -426,18 +492,20 @@ export default function Home() {
 
           {/* ============ Donation campaign: record office achievements ============ */}
           <TabsContent value="charityAchievements" className="mt-2 sm:mt-3">
-            <CampaignAchievementForm onSubmit={handleSurveySubmit} userName={userName || ''} isAdmin={isAdmin} />
+            {canView('charityAchievements') ? (
+              <CampaignAchievementForm onSubmit={handleSurveySubmit} userName={userName || ''} isAdmin={isAdmin} />
+            ) : null}
           </TabsContent>
 
           {/* ============ Donation campaign: office-wise goal report (admin) ============ */}
-          {isAdmin && (
+          {canView('charityOfficeReport') && (
             <TabsContent value="charityOfficeReport" className="mt-2 sm:mt-3">
               <CampaignReport refreshTrigger={refreshTrigger} />
             </TabsContent>
           )}
 
           {/* Charity manage workspace: office report + goal management in one place (admin) */}
-          {isAdmin && (
+          {canView('charityManage') && (
             <TabsContent value="charityManage" className="mt-2 sm:mt-3">
               <div className="space-y-4">
                 <CampaignReport refreshTrigger={refreshTrigger} />
@@ -447,21 +515,21 @@ export default function Home() {
           )}
 
           {/* ============ Analytics — cross-module insights (admin) ============ */}
-          {isAdmin && (
+          {canView('analytics') && (
             <TabsContent value="analytics" className="mt-2 sm:mt-3">
               <AnalyticsDashboard />
             </TabsContent>
           )}
 
           {/* ============ Meetings (shared) ============ */}
-          {isAdmin && (
+          {canView('meetings') && (
             <TabsContent value="meetings" className="mt-2 sm:mt-3">
               <MeetingManager />
             </TabsContent>
           )}
 
           {/* ============ Settings — locations & categories (admin) ============ */}
-          {isAdmin && (
+          {canView('settings') && (
             <TabsContent value="settings" className="mt-2 sm:mt-3">
               <SettingsManager />
             </TabsContent>
@@ -469,15 +537,15 @@ export default function Home() {
 
           {/* ============ Attendance module ============ */}
           <TabsContent value="attInd" className="mt-2 sm:mt-3">
-            {isAdmin ? <IndustryAttendanceDashboard /> : <IndustryAttendance />}
+            {canView('attInd') ? (isAdmin ? <IndustryAttendanceDashboard /> : <IndustryAttendance />) : null}
           </TabsContent>
 
           <TabsContent value="attHotel" className="mt-2 sm:mt-3">
-            {isAdmin ? <AttendanceDashboard /> : <CollectorAttendance />}
+            {canView('attHotel') ? (isAdmin ? <AttendanceDashboard /> : <CollectorAttendance />) : null}
           </TabsContent>
 
           {/* ============ Users (admin) ============ */}
-          {isAdmin && (
+          {canView('admin') && (
             <TabsContent value="admin" className="mt-2 sm:mt-3">
               <AdminPanel />
             </TabsContent>

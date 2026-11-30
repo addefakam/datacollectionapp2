@@ -37,6 +37,7 @@ export const authOptions: NextAuthOptions = {
             username: user.username,
             assignedSubCity: user.assignedSubCity,
             assignedArea: user.assignedArea,
+            allowedTabs: user.allowedTabs, // JSON string of granted sidebar tabs (null = default)
           };
         } catch (err) {
           console.error('AUTH ERROR:', err);
@@ -53,6 +54,7 @@ export const authOptions: NextAuthOptions = {
         token.username = (user as Record<string, unknown>).username;
         token.assignedSubCity = (user as Record<string, unknown>).assignedSubCity;
         token.assignedArea = (user as Record<string, unknown>).assignedArea;
+        token.allowedTabs = (user as unknown as Record<string, unknown>).allowedTabs;
       }
       return token;
     },
@@ -63,6 +65,7 @@ export const authOptions: NextAuthOptions = {
         (session.user as Record<string, unknown>).username = token.username;
         (session.user as Record<string, unknown>).assignedSubCity = token.assignedSubCity;
         (session.user as Record<string, unknown>).assignedArea = token.assignedArea;
+        (session.user as Record<string, unknown>).allowedTabs = token.allowedTabs;
       }
       return session;
     },

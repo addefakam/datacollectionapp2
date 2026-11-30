@@ -60,6 +60,10 @@ export async function POST(request: NextRequest) {
       if (/(^|\W)emp(\W|$)/.test(val) && (val.includes('date') || val.includes('mirkeenya'))) {
         headers.empApprovalDate = colNumber;
       }
+      // EA (Environmental Audit) — word-boundary so "Area" never matches.
+      if ((/(^|\W)ea(\W|$)/.test(val) || val.includes('environmental audit')) && (val.includes('date') || val.includes('mirkeenya'))) {
+        headers.eaApprovalDate = colNumber;
+      }
       if (val.includes('status') || val.includes('haala')) {
         headers.currentStatus = colNumber;
       }
@@ -69,6 +73,9 @@ export async function POST(request: NextRequest) {
       }
       if ((/(^|\W)emp(\W|$)/.test(val) || val.includes('management plan')) && !val.includes('date') && !val.includes('mirkeenya')) {
         headers.hasEmp = colNumber;
+      }
+      if ((/(^|\W)ea(\W|$)/.test(val) || val.includes('environmental audit') || val.includes('inspeekshinii')) && !val.includes('date') && !val.includes('mirkeenya')) {
+        headers.hasEa = colNumber;
       }
       // Sex breakdown columns must be matched before the generic employee
       // column ("Female Employees" also contains "employee", "male").
@@ -137,8 +144,10 @@ export async function POST(request: NextRequest) {
       const ownershipType = getCell(headers.ownershipType!);
       const hasEia = headers.hasEia ? parseYesNo(getCell(headers.hasEia)) : false;
       const hasEmp = headers.hasEmp ? parseYesNo(getCell(headers.hasEmp)) : false;
+      const hasEa = headers.hasEa ? parseYesNo(getCell(headers.hasEa)) : false;
       const eiaApprovalDate = headers.eiaApprovalDate ? parseDateCell(row.getCell(headers.eiaApprovalDate).value) : null;
       const empApprovalDate = headers.empApprovalDate ? parseDateCell(row.getCell(headers.empApprovalDate).value) : null;
+      const eaApprovalDate = headers.eaApprovalDate ? parseDateCell(row.getCell(headers.eaApprovalDate).value) : null;
       const currentStatus = headers.currentStatus ? parseStatus(getCell(headers.currentStatus)) : 'ACTIVE';
       const employeeCount = getCell(headers.employeeCount!);
       const maleEmployees = headers.maleEmployees ? getCell(headers.maleEmployees) : '';
@@ -189,8 +198,10 @@ export async function POST(request: NextRequest) {
             ownershipType,
             hasEia,
             hasEmp,
+            hasEa,
             eiaApprovalDate,
             empApprovalDate,
+            eaApprovalDate,
             currentStatus,
             employeeCount: Math.round(employees),
             maleEmployees: sex.male,

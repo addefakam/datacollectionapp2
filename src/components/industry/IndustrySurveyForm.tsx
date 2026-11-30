@@ -135,8 +135,10 @@ export default function IndustrySurveyForm({
     ownershipType: '',
     hasEia: 'no',
     hasEmp: 'no',
+    hasEa: 'no',
     eiaApprovalDate: '',
     empApprovalDate: '',
+    eaApprovalDate: '',
     currentStatus: 'ACTIVE',
     employeeCount: '',
     maleEmployees: '',
@@ -288,8 +290,10 @@ export default function IndustrySurveyForm({
       startupCapital: formData.startupCapital === '' ? null : Number(formData.startupCapital),
       hasEia: formData.hasEia === 'yes',
       hasEmp: formData.hasEmp === 'yes',
+      hasEa: formData.hasEa === 'yes',
       eiaApprovalDate: formData.eiaApprovalDate || null,
       empApprovalDate: formData.empApprovalDate || null,
+      eaApprovalDate: formData.eaApprovalDate || null,
       currentStatus: formData.currentStatus,
       surveyorName,
       surveyorId,
@@ -339,6 +343,7 @@ export default function IndustrySurveyForm({
     shown('ownershipType') && { label: label('ownershipType').en, value: formData.ownershipType },
     shown('hasEia') && { label: label('hasEia').en, value: formData.hasEia === 'yes' ? `Yes / Eyee${formData.eiaApprovalDate ? ` — ${formData.eiaApprovalDate}` : ''}` : 'No / Lakki' },
     shown('hasEmp') && { label: label('hasEmp').en, value: formData.hasEmp === 'yes' ? `Yes / Eyee${formData.empApprovalDate ? ` — ${formData.empApprovalDate}` : ''}` : 'No / Lakki' },
+    shown('hasEa') && { label: label('hasEa').en, value: formData.hasEa === 'yes' ? `Yes / Eyee${formData.eaApprovalDate ? ` — ${formData.eaApprovalDate}` : ''}` : 'No / Lakki' },
     shown('currentStatus') && { label: label('currentStatus').en, value: formData.currentStatus === 'ACTIVE' ? 'Active' : 'Inactive' },
     shown('employeeCount') && { label: label('employeeCount').en, value: formData.employeeCount },
     shown('employeeSex') && { label: label('employeeSex').en, value: `${formData.maleEmployees || '—'} / ${formData.femaleEmployees || '—'}` },
@@ -505,8 +510,8 @@ export default function IndustrySurveyForm({
                     <p className="text-[10px] leading-snug text-muted-foreground">Male + Female should equal the Employee Count — leave empty if not known / Dhiira fi Dubartii lakkoofsa waliigalaa wajjin wal qabachuu qabu</p>
                   </div>
                 )}
-                {/* Environmental compliance — admin can hide either question */}
-                {(shown('hasEia') || shown('hasEmp')) && (
+                {/* Environmental compliance — admin can hide any question */}
+                {(shown('hasEia') || shown('hasEmp') || shown('hasEa')) && (
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
                     {shown('hasEia') && (
                       <div className="space-y-1.5 sm:space-y-2">
@@ -546,6 +551,27 @@ export default function IndustrySurveyForm({
                           <div className="space-y-1.5">
                             <FieldLabel id="empApprovalDate" en={label('empApprovalDate').en} or={label('empApprovalDate').or} required={req('empApprovalDate')} />
                             <Input id="empApprovalDate" name="empApprovalDate" type="date" value={formData.empApprovalDate} onChange={handleChange} className="text-sm sm:text-base" />
+                          </div>
+                        )}
+                      </div>
+                    )}
+                    {shown('hasEa') && (
+                      <div className="space-y-1.5 sm:space-y-2">
+                        <FieldLabel id="ea-yes" en={label('hasEa').en} or={label('hasEa').or} />
+                        <RadioGroup value={formData.hasEa} onValueChange={(v) => handleSelectChange('hasEa', v)} className="flex gap-4">
+                          <div className="flex items-center space-x-2 rounded-lg border px-3 py-2 has-data-[state=checked]:border-teal-500 has-data-[state=checked]:bg-teal-50">
+                            <RadioGroupItem value="yes" id="ea-yes" />
+                            <Label htmlFor="ea-yes" className="cursor-pointer text-xs sm:text-sm">Yes / Eyee</Label>
+                          </div>
+                          <div className="flex items-center space-x-2 rounded-lg border px-3 py-2 has-data-[state=checked]:border-teal-500 has-data-[state=checked]:bg-teal-50">
+                            <RadioGroupItem value="no" id="ea-no" />
+                            <Label htmlFor="ea-no" className="cursor-pointer text-xs sm:text-sm">No / Lakki</Label>
+                          </div>
+                        </RadioGroup>
+                        {formData.hasEa === 'yes' && shown('eaApprovalDate') && (
+                          <div className="space-y-1.5">
+                            <FieldLabel id="eaApprovalDate" en={label('eaApprovalDate').en} or={label('eaApprovalDate').or} required={req('eaApprovalDate')} />
+                            <Input id="eaApprovalDate" name="eaApprovalDate" type="date" value={formData.eaApprovalDate} onChange={handleChange} className="text-sm sm:text-base" />
                           </div>
                         )}
                       </div>

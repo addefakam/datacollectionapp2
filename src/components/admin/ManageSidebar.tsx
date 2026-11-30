@@ -38,6 +38,7 @@ import {
 } from '@/components/ui/accordion';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
+import { NAV_GROUP_DEFS, type NavGroupDef } from '@/lib/nav-tabs';
 
 interface NavItem {
   tab: string;
@@ -59,114 +60,81 @@ interface NavGroup {
 /** Section header rendered above the sector module groups. */
 const DATA_SECTION_LABEL = 'Data Collection';
 
-/** Every page in the app, grouped by module — rendered vertically in the left sidebar. */
-const NAV_GROUPS: NavGroup[] = [
-  {
-    key: 'industry',
-    label: 'Industry',
-    icon: Factory,
-    section: 'data',
-    items: [
-      { tab: 'survey', label: 'Survey', icon: ClipboardList },
-      { tab: 'indManage', label: 'Manage', icon: SlidersHorizontal, adminOnly: true },
-      { tab: 'indData', label: 'Records', icon: Database, adminOnly: true },
-      { tab: 'indStats', label: 'Stats', icon: BarChart3, adminOnly: true },
-      { tab: 'attInd', label: 'Attendance', icon: Users },
-    ],
-  },
-  {
-    key: 'hotel',
-    label: 'Hotel',
-    icon: Building2,
-    section: 'data',
-    items: [
-      { tab: 'hotelSurvey', label: 'Survey', icon: ClipboardList },
-      { tab: 'hotelManage', label: 'Manage', icon: SlidersHorizontal, adminOnly: true },
-      { tab: 'hotelData', label: 'Records', icon: Database, adminOnly: true },
-      { tab: 'hotelStats', label: 'Stats', icon: BarChart3, adminOnly: true },
-      { tab: 'attHotel', label: 'Attendance', icon: Users },
-    ],
-  },
-  {
-    key: 'health',
-    label: 'Health',
-    icon: Stethoscope,
-    section: 'data',
-    items: [
-      { tab: 'healthSurvey', label: 'Survey', icon: ClipboardList },
-      { tab: 'healthManage', label: 'Manage', icon: SlidersHorizontal, adminOnly: true },
-      { tab: 'healthData', label: 'Records', icon: Database, adminOnly: true },
-      { tab: 'healthStats', label: 'Stats', icon: BarChart3, adminOnly: true },
-    ],
-  },
-  {
-    key: 'education',
-    label: 'Education',
-    icon: GraduationCap,
-    section: 'data',
-    items: [
-      { tab: 'eduSurvey', label: 'Survey', icon: ClipboardList },
-      { tab: 'eduManage', label: 'Manage', icon: SlidersHorizontal, adminOnly: true },
-      { tab: 'eduData', label: 'Records', icon: Database, adminOnly: true },
-      { tab: 'eduStats', label: 'Stats', icon: BarChart3, adminOnly: true },
-    ],
-  },
-  {
-    key: 'agriculture',
-    label: 'Agriculture',
-    icon: Sprout,
-    section: 'data',
-    items: [
-      { tab: 'agriSurvey', label: 'Survey', icon: ClipboardList },
-      { tab: 'agriManage', label: 'Manage', icon: SlidersHorizontal, adminOnly: true },
-      { tab: 'agriData', label: 'Records', icon: Database, adminOnly: true },
-      { tab: 'agriStats', label: 'Stats', icon: BarChart3, adminOnly: true },
-    ],
-  },
-  {
-    key: 'small-enterprise',
-    label: 'Small Enterprise',
-    icon: Store,
-    section: 'initiatives',
-    items: [
-      { tab: 'mseSurvey', label: 'Survey', icon: ClipboardList },
-      { tab: 'mseManage', label: 'Manage', icon: SlidersHorizontal, adminOnly: true },
-      { tab: 'mseData', label: 'Records', icon: Database, adminOnly: true },
-      { tab: 'mseTargets', label: 'Set Targets', icon: Target, adminOnly: true },
-      { tab: 'mseDash', label: 'Performance Dashboard', icon: LineChart, adminOnly: true },
-    ],
-  },
-  {
-    key: 'bussa-goonofa',
-    label: 'Bussa Goonofa / Charity',
-    icon: HeartHandshake,
-    section: 'initiatives',
-    items: [
-      { tab: 'charityCampaignSet', label: 'Set Goal & Distribute', icon: Target, adminOnly: true },
-      { tab: 'charityAchievements', label: 'Record Achievement', icon: HandCoins },
-      { tab: 'charityManage', label: 'Manage', icon: SlidersHorizontal, adminOnly: true },
-      { tab: 'charityOfficeReport', label: 'Office Goal Report', icon: FileBarChart2, adminOnly: true },
-    ],
-  },
-  {
-    key: 'administration',
-    label: 'Administration',
-    icon: Wrench,
-    adminOnly: true,
-    items: [
-      { tab: 'analytics', label: 'Analytics', icon: PieChart },
-      { tab: 'meetings', label: 'Meetings', icon: Calendar },
-      { tab: 'settings', label: 'Settings', icon: Wrench },
-      { tab: 'admin', label: 'Users', icon: Shield },
-    ],
-  },
-];
+/** Icons per group key — the tab registry itself lives in src/lib/nav-tabs.ts. */
+const GROUP_ICONS: Record<string, LucideIcon> = {
+  industry: Factory,
+  hotel: Building2,
+  health: Stethoscope,
+  education: GraduationCap,
+  agriculture: Sprout,
+  'small-enterprise': Store,
+  'bussa-goonofa': HeartHandshake,
+  administration: Wrench,
+};
 
-/** Role-filtered copy of NAV_GROUPS (admin-only groups/items dropped for collectors). */
-function visibleGroups(isAdmin: boolean): NavGroup[] {
+const ITEM_ICONS: Record<string, LucideIcon> = {
+  survey: ClipboardList,
+  hotelSurvey: ClipboardList,
+  healthSurvey: ClipboardList,
+  eduSurvey: ClipboardList,
+  agriSurvey: ClipboardList,
+  mseSurvey: ClipboardList,
+  indManage: SlidersHorizontal,
+  hotelManage: SlidersHorizontal,
+  healthManage: SlidersHorizontal,
+  eduManage: SlidersHorizontal,
+  agriManage: SlidersHorizontal,
+  mseManage: SlidersHorizontal,
+  charityManage: SlidersHorizontal,
+  indData: Database,
+  hotelData: Database,
+  healthData: Database,
+  eduData: Database,
+  agriData: Database,
+  mseData: Database,
+  indStats: BarChart3,
+  hotelStats: BarChart3,
+  healthStats: BarChart3,
+  eduStats: BarChart3,
+  agriStats: BarChart3,
+  attInd: Users,
+  attHotel: Users,
+  mseTargets: Target,
+  mseDash: LineChart,
+  charityCampaignSet: Target,
+  charityAchievements: HandCoins,
+  charityOfficeReport: FileBarChart2,
+  analytics: PieChart,
+  meetings: Calendar,
+  settings: Wrench,
+  admin: Shield,
+};
+
+const itemIcon = (tab: string): LucideIcon => ITEM_ICONS[tab] ?? ClipboardList;
+
+/** Sidebar copy of the shared tab registry, with icons attached. */
+const NAV_GROUPS: NavGroup[] = NAV_GROUP_DEFS.map((g: NavGroupDef) => ({
+  key: g.key,
+  label: g.label,
+  icon: GROUP_ICONS[g.key] ?? Wrench,
+  adminOnly: g.adminOnly,
+  section: g.section,
+  items: g.items.map((i) => ({ tab: i.tab, label: i.label, icon: itemIcon(i.tab), adminOnly: i.adminOnly })),
+}));
+
+/**
+ * Role- and permission-filtered copy of NAV_GROUPS.
+ * - admins see everything;
+ * - collectors with granted tabs (allowedTabs) see exactly those tabs;
+ * - collectors without a grant keep the default rules (non-adminOnly tabs).
+ * The Administration group is never part of a grant — admins only.
+ */
+function visibleGroups(isAdmin: boolean, allowedTabs: string[] | null): NavGroup[] {
+  const itemVisible = (i: NavItem) =>
+    isAdmin || (allowedTabs ? allowedTabs.includes(i.tab) : !i.adminOnly);
   return NAV_GROUPS
-    .filter((g) => isAdmin || !g.adminOnly)
-    .map((g) => ({ ...g, items: g.items.filter((i) => isAdmin || !i.adminOnly) }))
+    .filter((g) => isAdmin || (!g.adminOnly && g.items.some(itemVisible)))
+    .map((g) => ({ ...g, items: g.items.filter(itemVisible) }))
     .filter((g) => g.items.length > 0);
 }
 
@@ -174,6 +142,8 @@ interface SidebarNavProps {
   activeTab: string;
   onSelect: (tab: string) => void;
   isAdmin: boolean;
+  /** Tab keys granted to this user by the admin (null/undefined = default). */
+  allowedTabs?: string[] | null;
 }
 
 /** Vertical list of ALL management pages — collapsible, fully folded at load:
@@ -182,8 +152,8 @@ interface SidebarNavProps {
  *  Enterprise) are listed inside the expandable "Initiatives" tab — expanding it
  *  shows the initiatives, each unfolding to its Survey/Records/Stats/Goals pages.
  *  Styled for the light porcelain sidebar. */
-export function SidebarNav({ activeTab, onSelect, isAdmin }: SidebarNavProps) {
-  const groups = React.useMemo(() => visibleGroups(isAdmin), [isAdmin]);
+export function SidebarNav({ activeTab, onSelect, isAdmin, allowedTabs }: SidebarNavProps) {
+  const groups = React.useMemo(() => visibleGroups(isAdmin, allowedTabs ?? null), [isAdmin, allowedTabs]);
   const dataGroups = groups.filter((g) => g.section === 'data');
   const initiativeModules = groups.filter((g) => g.section === 'initiatives');
   const adminGroups = groups.filter((g) => !g.section || g.section === 'admin');
@@ -344,6 +314,8 @@ interface AppSidebarProps {
   activeTab: string;
   onSelect: (tab: string) => void;
   isAdmin: boolean;
+  /** Tab keys granted to this user by the admin (null/undefined = default). */
+  allowedTabs?: string[] | null;
   userName?: string | null;
   isOnline: boolean;
   pendingCount: number;
@@ -356,6 +328,7 @@ export function AppSidebar({
   activeTab,
   onSelect,
   isAdmin,
+  allowedTabs,
   userName,
   isOnline,
   pendingCount,
@@ -382,7 +355,7 @@ export function AppSidebar({
         <p className="px-2 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-800/45">
           Kuttaa Magaalaa Dhibayyuu
         </p>
-        <SidebarNav activeTab={activeTab} onSelect={onSelect} isAdmin={isAdmin} />
+        <SidebarNav activeTab={activeTab} onSelect={onSelect} isAdmin={isAdmin} allowedTabs={allowedTabs} />
       </nav>
 
       {/* Account + sync */}
@@ -435,10 +408,12 @@ interface MobileSidebarProps {
   activeTab: string;
   onSelect: (tab: string) => void;
   isAdmin: boolean;
+  /** Tab keys granted to this user by the admin (null/undefined = default). */
+  allowedTabs?: string[] | null;
 }
 
 /** Mobile/tablet (<lg): hamburger in the header opens the same vertical list as a drawer. */
-export function MobileSidebar({ activeTab, onSelect, isAdmin }: MobileSidebarProps) {
+export function MobileSidebar({ activeTab, onSelect, isAdmin, allowedTabs }: MobileSidebarProps) {
   const [open, setOpen] = React.useState(false);
   // Remount on open so the nav always starts fully folded again
   const [menuEpoch, setMenuEpoch] = React.useState(0);
@@ -483,6 +458,7 @@ export function MobileSidebar({ activeTab, onSelect, isAdmin }: MobileSidebarPro
               setOpen(false);
             }}
             isAdmin={isAdmin}
+            allowedTabs={allowedTabs}
           />
         </div>
       </SheetContent>

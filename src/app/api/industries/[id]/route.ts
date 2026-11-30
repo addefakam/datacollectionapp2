@@ -117,8 +117,12 @@ export async function PUT(
         hasEmp: body.hasEmp != null
           ? (body.hasEmp === true || body.hasEmp === 'true' || body.hasEmp === 'yes' || body.hasEmp === 1)
           : existing.hasEmp,
+        hasEa: body.hasEa != null
+          ? (body.hasEa === true || body.hasEa === 'true' || body.hasEa === 'yes' || body.hasEa === 1)
+          : existing.hasEa,
         eiaApprovalDate: body.eiaApprovalDate !== undefined ? toDate(body.eiaApprovalDate) : existing.eiaApprovalDate,
         empApprovalDate: body.empApprovalDate !== undefined ? toDate(body.empApprovalDate) : existing.empApprovalDate,
+        eaApprovalDate: body.eaApprovalDate !== undefined ? toDate(body.eaApprovalDate) : existing.eaApprovalDate,
         currentStatus: body.currentStatus === 'INACTIVE' || body.currentStatus === 'ACTIVE'
           ? body.currentStatus
           : existing.currentStatus,
