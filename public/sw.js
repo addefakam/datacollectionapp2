@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dhibayyuu-v2';
+const CACHE_NAME = 'dhibayyuu-v3';
 
 const PRECACHE_URLS = [
   '/',

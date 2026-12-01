@@ -1,13 +1,17 @@
 {
+  "id": "/",
   "name": "Qorannoo Mana Keessummootaa Bishooftuu / Bishoftu Guest House Survey",
   "short_name": "BGH Survey",
   "description": "Mobile data collection for guest house service survey in Bishoftu City",
   "start_url": "/",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
   "background_color": "#ffffff",
   "theme_color": "#059669",
   "orientation": "portrait",
   "scope": "/",
+  "lang": "en",
+  "dir": "ltr",
   "categories": ["business", "productivity", "utilities"],
   "icons": [
     {
@@ -29,6 +33,5 @@
       "purpose": "maskable"
     }
   ],
-  "screenshots": [],
   "prefer_related_applications": false
 }

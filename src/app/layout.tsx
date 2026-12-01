@@ -29,6 +29,11 @@ export const metadata: Metadata = {
     apple: '/icon-512.png',
   },
   manifest: '/manifest.json',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'default',
+    title: 'Dhibayyuu',
+  },
 };
 
 export const viewport: Viewport = {
@@ -37,6 +42,7 @@ export const viewport: Viewport = {
   maximumScale: 1,
   userScalable: false,
   viewportFit: 'cover',
+  themeColor: '#059669',
 };
 
 export default function RootLayout({
