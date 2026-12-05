@@ -1,0 +1,705 @@
+     1→'use client';
+     2→
+     3→import { useEffect, useState } from 'react';
+     4→import { Button } from '@/components/ui/button';
+     5→import { Input } from '@/components/ui/input';
+     6→import { Label } from '@/components/ui/label';
+     7→import {
+     8→  Select,
+     9→  SelectContent,
+    10→  SelectItem,
+    11→  SelectTrigger,
+    12→  SelectValue,
+    13→} from '@/components/ui/select';
+    14→import {
+    15→  Card,
+    16→  CardContent,
+    17→  CardDescription,
+    18→  CardHeader,
+    19→  CardTitle,
+    20→} from '@/components/ui/card';
+    21→import { useToast } from '@/hooks/use-toast';
+    22→import {
+    23→  Factory,
+    24→  Loader2,
+    25→  RotateCcw,
+    26→  ChevronLeft,
+    27→  ChevronRight,
+    28→  Check,
+    29→  UserCircle,
+    30→  Phone,
+    31→  FileText,
+    32→  Eye,
+    33→} from 'lucide-react';
+    34→import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+    35→import { OWNERSHIP_TYPES } from '@/lib/location-data';
+    36→import { useSettings } from '@/components/SettingsProvider';
+    37→import {
+    38→  SURVEY_FIELDS_DEFAULT,
+    39→  surveyFieldEnabled,
+    40→  surveyFieldRequired,
+    41→  type IndustrySurveyFieldConfig,
+    42→} from '@/lib/industry-survey-fields';
+    43→import {
+    44→  CustomQuestionField,
+    45→  customQuestionsForStep,
+    46→  customReviewRows,
+    47→  customStepIssue,
+    48→} from '@/components/shared/custom-survey-fields';
+    49→import { sanitizeCustomAnswers } from '@/lib/survey-fields';
+    50→
+    51→interface IndustrySurveyFormProps {
+    52→  onSubmit: () => void;
+    53→  surveyorName: string;
+    54→  surveyorId: string;
+    55→  isOnline?: boolean;
+    56→  onOfflineSave?: (data: Record<string, unknown>) => Promise<boolean>;
+    57→}
+    58→
+    59→const STEPS = [
+    60→  { id: 1, title: 'Establishment', titleOr: 'Indastrii', icon: Factory },
+    61→  { id: 2, title: 'Registration', titleOr: 'Galmee', icon: FileText },
+    62→  { id: 3, title: 'Contact', titleOr: 'Quunnamtii', icon: Phone },
+    63→  { id: 4, title: 'Review', titleOr: 'Mirkanaa', icon: Eye },
+    64→];
+    65→
+    66→/** Uniform question label: admin-managed English label + Afaan Oromoo sub-label + required star. */
+    67→function FieldLabel({ id, en, or, required }: { id: string; en: string; or?: string; required?: boolean }) {
+    68→  return (
+    69→    <Label htmlFor={id} className="text-xs sm:text-sm">
+    70→      {en}
+    71→      {or ? (
+    72→        <>
+    73→          <br />
+    74→          <span className="text-xs font-normal text-muted-foreground">{or}</span>
+    75→        </>
+    76→      ) : null}
+    77→      {required ? <span className="text-red-500"> *</span> : null}
+    78→    </Label>
+    79→  );
+    80→}
+    81→
+    82→export default function IndustrySurveyForm({
+    83→  onSubmit,
+    84→  surveyorName,
+    85→  surveyorId,
+    86→  isOnline = true,
+    87→  onOfflineSave,
+    88→}: IndustrySurveyFormProps) {
+    89→  const { toast } = useToast();
+    90→  const { subCities, sectors, areasFor } = useSettings();
+    91→  const [isSubmitting, setIsSubmitting] = useState(false);
+    92→  const [currentStep, setCurrentStep] = useState(1);
+    93→  const [selectedSubCity, setSelectedSubCity] = useState('');
+    94→  const [areas, setAreas] = useState<string[]>([]);
+    95→  const [dataConfirmed, setDataConfirmed] = useState('');
+    96→  // Admin-managed questionnaire (Settings → Survey); registry defaults until it loads.
+    97→  const [fields, setFields] = useState<IndustrySurveyFieldConfig[]>(
+    98→    SURVEY_FIELDS_DEFAULT.map((f) => ({ ...f }))
+    99→  );
+   100→
+   101→  useEffect(() => {
+   102→    let cancelled = false;
+   103→    fetch('/api/settings/survey-fields')
+   104→      .then((r) => (r.ok ? r.json() : Promise.reject(new Error('unavailable'))))
+   105→      .then((d) => {
+   106→        if (!cancelled && Array.isArray(d.fields) && d.fields.length > 0) setFields(d.fields);
+   107→      })
+   108→      .catch(() => {
+   109→        // offline — keep registry defaults
+   110→      });
+   111→    return () => {
+   112→      cancelled = true;
+   113→    };
+   114→  }, []);
+   115→
+   116→  const shown = (key: string) => surveyFieldEnabled(fields, key);
+   117→  const req = (key: string) => surveyFieldRequired(fields, key);
+   118→  const label = (key: string) => {
+   119→    const f = fields.find((x) => x.key === key);
+   120→    return { en: f?.labelEn ?? key, or: f?.labelOr ?? '' };
+   121→  };
+   122→
+   123→  // Admin-added custom questionnaire questions (Administration → Settings →
+   124→  // Survey / Industry Manage → "Add question") — answers live on the record.
+   125→  const [customAnswers, setCustomAnswers] = useState<Record<string, string>>({});
+   126→  const setCustom = (key: string, v: string) => setCustomAnswers((cur) => ({ ...cur, [key]: v }));
+   127→
+   128→  const emptyForm = {
+   129→    establishmentName: '',
+   130→    sector: '',
+   131→    subCity: '',
+   132→    area: '',
+   133→    specificAddress: '',
+   134→    licenseNumber: '',
+   135→    ownershipType: '',
+   136→    hasEia: 'no',
+   137→    hasEmp: 'no',
+   138→    hasEa: 'no',
+   139→    eiaApprovalDate: '',
+   140→    empApprovalDate: '',
+   141→    eaApprovalDate: '',
+   142→    currentStatus: 'ACTIVE',
+   143→    employeeCount: '',
+   144→    maleEmployees: '',
+   145→    femaleEmployees: '',
+   146→    startupCapital: '',
+   147→    contactName: '',
+   148→    contactPhone: '',
+   149→  };
+   150→
+   151→  const [formData, setFormData] = useState(emptyForm);
+   152→
+   153→  const handleSubCityChange = (value: string) => {
+   154→    setSelectedSubCity(value);
+   155→    setAreas(areasFor(value));
+   156→    setFormData((prev) => ({ ...prev, subCity: value, area: '' }));
+   157→  };
+   158→
+   159→  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+   160→    const { name, value } = e.target;
+   161→    setFormData((prev) => ({ ...prev, [name]: value }));
+   162→  };
+   163→
+   164→  const handleSelectChange = (name: string, value: string) => {
+   165→    setFormData((prev) => ({ ...prev, [name]: value }));
+   166→  };
+   167→
+   168→  /**
+   169→   * Sex breakdown inputs: when both male and female are filled and the total
+   170→   * is still empty, auto-fill the total with their sum.
+   171→   */
+   172→  const handleSexChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+   173→    const { name, value } = e.target;
+   174→    setFormData((prev) => {
+   175→      const next = { ...prev, [name]: value } as typeof prev;
+   176→      const male = name === 'maleEmployees' ? value : next.maleEmployees;
+   177→      const female = name === 'femaleEmployees' ? value : next.femaleEmployees;
+   178→      if (next.employeeCount === '' && male !== '' && female !== '') {
+   179→        const sum = Number(male) + Number(female);
+   180→        if (Number.isFinite(sum) && sum >= 0) return { ...next, employeeCount: String(sum) };
+   181→      }
+   182→      return next;
+   183→    });
+   184→  };
+   185→
+   186→  /** Shared step validation for one male/female pair against its total. */
+   187→  const validateSexPair = (maleStr: string, femaleStr: string, totalStr: string, totalLabel: string): boolean => {
+   188→    const male = maleStr === '' ? 0 : Number(maleStr);
+   189→    const female = femaleStr === '' ? 0 : Number(femaleStr);
+   190→    if (!Number.isFinite(male) || male < 0 || !Number.isFinite(female) || female < 0) {
+   191→      toast({ title: 'Invalid Sex Counts / Lakkoofsa Sanyii Dogoggora', description: `Male and female ${totalLabel.toLowerCase()} must be non-negative numbers / Lakkoofsi dhiira fi dubartii lakkoofsa diidaa hin qabaatu`, variant: 'destructive' });
+   192→      return false;
+   193→    }
+   194→    if (male + female > 0 && male + female !== Number(totalStr)) {
+   195→      toast({ title: 'Sex Counts Mismatch / Lakkoofsa Sanyii Hin Wal Qabne', description: `Male + Female (${male + female}) must equal ${totalLabel} (${totalStr}) / Dhiira fi Dubartii lakkoofsa waliigalaa wajjin wal qabachuu qabu`, variant: 'destructive' });
+   196→      return false;
+   197→    }
+   198→    return true;
+   199→  };
+   200→
+   201→  /** First missing required field of a step (missing = empty AND questionnaire-required). */
+   202→  const missingRequired = (keys: string[]): string | null => {
+   203→    for (const key of keys) {
+   204→      if (req(key) && !formData[key as keyof typeof formData]) return label(key).en;
+   205→    }
+   206→    return null;
+   207→  };
+   208→
+   209→  const validateStep = (step: number): boolean => {
+   210→    /** Required/format checks for the admin-added custom questions of a step. */
+   211→    const checkCustom = (stepNo: number): boolean => {
+   212→      const issue = customStepIssue(fields, customAnswers, stepNo);
+   213→      if (!issue) return true;
+   214→      toast({
+   215→        title: issue.kind === 'missing' ? 'Field Missing / Qabiyyee Hin Jiru' : 'Invalid Answer / Deebii Dogoggora',
+   216→        description: issue.message,
+   217→        variant: 'destructive',
+   218→      });
+   219→      return false;
+   220→    };
+   221→    switch (step) {
+   222→      case 1: {
+   223→        const missing = missingRequired(['establishmentName', 'sector', 'subCity', 'area', 'specificAddress']);
+   224→        if (missing) {
+   225→          toast({ title: 'Field Missing / Qabiyyee Hin Jiru', description: `Required: ${missing} / Barbaachisaadha`, variant: 'destructive' });
+   226→          return false;
+   227→        }
+   228→        return checkCustom(1);
+   229→      }
+   230→      case 2: {
+   231→        const missing = missingRequired(['ownershipType']);
+   232→        if (missing) {
+   233→          toast({ title: 'Field Missing / Qabiyyee Hin Jiru', description: `Required: ${missing} / Barbaachisaadha`, variant: 'destructive' });
+   234→          return false;
+   235→        }
+   236→        if (!formData.employeeCount || Number(formData.employeeCount) < 0) {
+   237→          toast({ title: 'Invalid Employees / Lakkoofsa Hojjetaa Dogoggora', description: 'Enter a valid employee count / Lakkoofsa hojjetaa sirrii galchi', variant: 'destructive' });
+   238→          return false;
+   239→        }
+   240→        if (shown('employeeSex') && !validateSexPair(formData.maleEmployees, formData.femaleEmployees, formData.employeeCount, 'Employee Count')) return false;
+   241→        return checkCustom(2);
+   242→      }
+   243→      case 3: {
+   244→        const missing = missingRequired(['contactName', 'contactPhone']);
+   245→        if (missing) {
+   246→          toast({ title: 'Field Missing / Qabiyyee Hin Jiru', description: `Required: ${missing} / Barbaachisaadha`, variant: 'destructive' });
+   247→          return false;
+   248→        }
+   249→        {
+   250→          const phoneClean = formData.contactPhone.replace(/[\s-]/g, '');
+   251→          const ethPhoneRegex = /^(\+251|251|0)?(9|7)\d{8}$/;
+   252→          if (!ethPhoneRegex.test(phoneClean)) {
+   253→            toast({ title: 'Invalid Phone / Bilbila Dogoggora', description: 'Enter valid Ethiopian number (e.g., +251 91 234 5678)', variant: 'destructive' });
+   254→            return false;
+   255→          }
+   256→        }
+   257→        return checkCustom(3);
+   258→      }
+   259→      case 4:
+   260→        if (dataConfirmed !== 'yes') {
+   261→          toast({ title: 'Confirmation Required / Mirkanaa\u2019uu Barbaachisaa', description: 'Please confirm data is true and authenticated / Daataan dhugaa fi mirkanaa\u2019eef mirkanaadhu', variant: 'destructive' });
+   262→          return false;
+   263→        }
+   264→        return true;
+   265→      default:
+   266→        return true;
+   267→    }
+   268→  };
+   269→
+   270→  const nextStep = () => { if (validateStep(currentStep)) setCurrentStep((s) => Math.min(s + 1, STEPS.length)); };
+   271→  const prevStep = () => { setCurrentStep((s) => Math.max(s - 1, 1)); };
+   272→
+   273→  const resetForm = () => {
+   274→    setFormData(emptyForm);
+   275→    setSelectedSubCity('');
+   276→    setAreas([]);
+   277→    setDataConfirmed('');
+   278→    setCustomAnswers({});
+   279→    setCurrentStep(1);
+   280→  };
+   281→
+   282→  const handleSubmit = async (e: React.FormEvent) => {
+   283→    e.preventDefault();
+   284→    if (!validateStep(currentStep)) return;
+   285→    const payload = {
+   286→      ...formData,
+   287→      employeeCount: Number(formData.employeeCount),
+   288→      maleEmployees: formData.maleEmployees === '' ? 0 : Number(formData.maleEmployees),
+   289→      femaleEmployees: formData.femaleEmployees === '' ? 0 : Number(formData.femaleEmployees),
+   290→      startupCapital: formData.startupCapital === '' ? null : Number(formData.startupCapital),
+   291→      hasEia: formData.hasEia === 'yes',
+   292→      hasEmp: formData.hasEmp === 'yes',
+   293→      hasEa: formData.hasEa === 'yes',
+   294→      eiaApprovalDate: formData.eiaApprovalDate || null,
+   295→      empApprovalDate: formData.empApprovalDate || null,
+   296→      eaApprovalDate: formData.eaApprovalDate || null,
+   297→      currentStatus: formData.currentStatus,
+   298→      surveyorName,
+   299→      surveyorId,
+   300→      customAnswers: sanitizeCustomAnswers(fields, customAnswers),
+   301→    };
+   302→    setIsSubmitting(true);
+   303→    if (isOnline) {
+   304→      try {
+   305→        const response = await fetch('/api/industries', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+   306→        if (!response.ok) {
+   307→          const err = await response.json().catch(() => ({}));
+   308→          if (response.status >= 400 && response.status < 500) {
+   309→            // Server permanently rejected the record (validation) — queueing it offline would never succeed.
+   310→            toast({ title: 'Submission Rejected / Galmeen Morkame', description: err.error || 'Please correct the highlighted fields and submit again', variant: 'destructive' });
+   311→            return;
+   312→          }
+   313→          throw new Error(err.error || 'Server unavailable');
+   314→        }
+   315→        toast({ title: 'Survey Submitted! / Galma Qabame!', description: `${formData.establishmentName} recorded successfully / galmeen safiisan argame` });
+   316→        resetForm();
+   317→        onSubmit();
+   318→      } catch (error) {
+   319→        if (onOfflineSave) {
+   320→          const saved = await onOfflineSave(payload);
+   321→          if (saved) { toast({ title: 'Saved Offline / Offliin Kuusame', description: 'Will sync when connected / Netiirkii qunnamaa waanin dhiheenya' }); resetForm(); onSubmit(); }
+   322→          else { toast({ title: 'Submission Failed / Galmeen Hin Dhufne', description: error instanceof Error ? error.message : 'Please try again / Dabalataan yaali', variant: 'destructive' }); }
+   323→        } else { toast({ title: 'Submission Failed / Galmeen Hin Dhufne', description: error instanceof Error ? error.message : 'Please try again / Dabalataan yaali', variant: 'destructive' }); }
+   324→      } finally { setIsSubmitting(false); }
+   325→    } else {
+   326→      if (onOfflineSave) {
+   327→        const saved = await onOfflineSave(payload);
+   328→        if (saved) { toast({ title: 'Saved Offline / Offliin Kuusame', description: 'Will sync when connected / Netiirkii qunnamaa waanin dhiheenya' }); resetForm(); onSubmit(); }
+   329→        else { toast({ title: 'Save Failed / Hin Kuusanne', description: 'Storage full or unavailable / Qabiyyee dhiphaachaa ykn hin jiru', variant: 'destructive' }); }
+   330→      }
+   331→      setIsSubmitting(false);
+   332→    }
+   333→  };
+   334→
+   335→  /** Review step: only the questions the questionnaire shows. */
+   336→  const reviewItems = [
+   337→    shown('establishmentName') && { label: label('establishmentName').en, value: formData.establishmentName },
+   338→    shown('sector') && { label: label('sector').en, value: formData.sector },
+   339→    shown('subCity') && { label: label('subCity').en, value: formData.subCity },
+   340→    shown('area') && { label: label('area').en, value: formData.area },
+   341→    shown('specificAddress') && { label: label('specificAddress').en, value: formData.specificAddress },
+   342→    shown('licenseNumber') && { label: label('licenseNumber').en, value: formData.licenseNumber || '—' },
+   343→    shown('ownershipType') && { label: label('ownershipType').en, value: formData.ownershipType },
+   344→    shown('hasEia') && { label: label('hasEia').en, value: formData.hasEia === 'yes' ? `Yes / Eyee${formData.eiaApprovalDate ? ` — ${formData.eiaApprovalDate}` : ''}` : 'No / Lakki' },
+   345→    shown('hasEmp') && { label: label('hasEmp').en, value: formData.hasEmp === 'yes' ? `Yes / Eyee${formData.empApprovalDate ? ` — ${formData.empApprovalDate}` : ''}` : 'No / Lakki' },
+   346→    shown('hasEa') && { label: label('hasEa').en, value: formData.hasEa === 'yes' ? `Yes / Eyee${formData.eaApprovalDate ? ` — ${formData.eaApprovalDate}` : ''}` : 'No / Lakki' },
+   347→    shown('currentStatus') && { label: label('currentStatus').en, value: formData.currentStatus === 'ACTIVE' ? 'Active' : 'Inactive' },
+   348→    shown('employeeCount') && { label: label('employeeCount').en, value: formData.employeeCount },
+   349→    shown('employeeSex') && { label: label('employeeSex').en, value: `${formData.maleEmployees || '—'} / ${formData.femaleEmployees || '—'}` },
+   350→    shown('startupCapital') && { label: label('startupCapital').en, value: formData.startupCapital ? `${formData.startupCapital} ETB` : '—' },
+   351→    shown('contactName') && { label: label('contactName').en, value: formData.contactName },
+   352→    shown('contactPhone') && { label: label('contactPhone').en, value: formData.contactPhone },
+   353→    ...customReviewRows(fields, customAnswers),
+   354→  ].filter(Boolean) as { label: string; value: string }[];
+   355→
+   356→  return (
+   357→    <div className="mx-auto max-w-2xl">
+   358→      {/* Step Indicator */}
+   359→      <div className="mb-4 sm:mb-6">
+   360→        <div className="flex items-center gap-1 overflow-x-auto pb-1 sm:gap-0 sm:pb-2" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
+   361→          {STEPS.map((step, idx) => {
+   362→            const Icon = step.icon;
+   363→            const isActive = currentStep === step.id;
+   364→            const isCompleted = currentStep > step.id;
+   365→            return (
+   366→              <div key={step.id} className="flex flex-1 shrink-0 items-center">
+   367→                <button
+   368→                  type="button"
+   369→                  onClick={() => isCompleted && setCurrentStep(step.id)}
+   370→                  className={`flex w-full flex-col items-center gap-0.5 rounded-lg px-1 py-1.5 transition-all sm:gap-1 sm:rounded-xl sm:px-2 sm:py-2 ${
+   371→                    isActive ? 'bg-teal-600 text-white shadow-md sm:shadow-lg sm:shadow-teal-100'
+   372→                      : isCompleted ? 'bg-teal-100 text-teal-700 cursor-pointer'
+   373→                      : 'bg-gray-100 text-gray-400'
+   374→                  }`}>
+   375→                  <div className={`flex h-7 w-7 items-center justify-center rounded-full sm:h-8 sm:w-8 ${isCompleted ? 'bg-teal-600 text-white' : ''}`}>
+   376→                    {isCompleted ? <Check className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> : <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />}
+   377→                  </div>
+   378→                  <span className="text-[9px] leading-tight font-medium text-center truncate w-full sm:text-[10px]">{step.title}</span>
+   379→                  <span className="hidden text-[8px] leading-tight text-center opacity-75 truncate w-full sm:block sm:text-[9px]">{step.titleOr}</span>
+   380→                </button>
+   381→                {idx < STEPS.length - 1 && (
+   382→                  <div className={`mx-0.5 h-0.5 flex-1 rounded sm:mx-1 ${currentStep > step.id ? 'bg-teal-500' : 'bg-gray-200'}`} />
+   383→                )}
+   384→              </div>
+   385→            );
+   386→          })}
+   387→        </div>
+   388→        <div className="mt-1.5 flex items-center justify-between text-[11px] text-muted-foreground sm:mt-2 sm:text-xs">
+   389→          <span>Step {currentStep} of {STEPS.length} / Qajeelfannaa {currentStep} kiyya {STEPS.length} keessaa</span>
+   390→          <button type="button" onClick={resetForm} className="flex items-center gap-1 text-red-500 hover:text-red-700">
+   391→            <RotateCcw className="h-3 w-3" />
+   392→            <span className="hidden sm:inline">Reset / Balleessuu</span><span className="sm:hidden">Reset</span>
+   393→          </button>
+   394→        </div>
+   395→      </div>
+   396→
+   397→      <form onSubmit={handleSubmit}>
+   398→        <Card className="min-h-[300px] sm:min-h-[360px]">
+   399→          {/* Step 1: Establishment */}
+   400→          {currentStep === 1 && (
+   401→            <>
+   402→              <CardHeader className="pb-2 sm:pb-3">
+   403→                <CardTitle className="flex items-center gap-1.5 text-base sm:gap-2 sm:text-lg">
+   404→                  <Factory className="h-4 w-4 shrink-0 text-teal-600 sm:h-5 sm:w-5" />
+   405→                  <span className="leading-tight">Odeeffannoo Indastrii<br /><span className="text-sm font-normal text-muted-foreground sm:text-base">Establishment information</span></span>
+   406→                </CardTitle>
+   407→                <CardDescription className="text-xs sm:text-sm">Basic details about the industrial establishment</CardDescription>
+   408→              </CardHeader>
+   409→              <CardContent className="space-y-3 sm:space-y-4">
+   410→                <div className="space-y-1.5 sm:space-y-2">
+   411→                  <FieldLabel id="establishmentName" en={label('establishmentName').en} or={label('establishmentName').or} required={req('establishmentName')} />
+   412→                  <Input id="establishmentName" name="establishmentName" placeholder="e.g., BISHOFTU FLOUR MILL" value={formData.establishmentName} onChange={handleChange} required className="text-sm sm:text-base" />
+   413→                </div>
+   414→                <div className="space-y-1.5 sm:space-y-2">
+   415→                  <FieldLabel id="sector" en={label('sector').en} or={label('sector').or} required={req('sector')} />
+   416→                  <Select value={formData.sector} onValueChange={(v) => handleSelectChange('sector', v)}>
+   417→                    <SelectTrigger id="sector" className="text-sm sm:text-base"><SelectValue placeholder="Select / Filadhu" /></SelectTrigger>
+   418→                    <SelectContent className="max-h-64">{sectors.map((s) => (<SelectItem key={s} value={s}>{s}</SelectItem>))}</SelectContent>
+   419→                  </Select>
+   420→                </div>
+   421→                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
+   422→                  <div className="space-y-1.5 sm:space-y-2">
+   423→                    <FieldLabel id="subCity" en={label('subCity').en} or={label('subCity').or} required={req('subCity')} />
+   424→                    <Select value={formData.subCity} onValueChange={handleSubCityChange}>
+   425→                      <SelectTrigger id="subCity" className="text-sm sm:text-base"><SelectValue placeholder="Select / Filadhu" /></SelectTrigger>
+   426→                      <SelectContent>{subCities.map((sc) => (<SelectItem key={sc.name} value={sc.name}>{sc.name}</SelectItem>))}</SelectContent>
+   427→                    </Select>
+   428→                  </div>
+   429→                  <div className="space-y-1.5 sm:space-y-2">
+   430→                    <FieldLabel id="area" en={label('area').en} or={label('area').or} required={req('area')} />
+   431→                    <Select value={formData.area} onValueChange={(v) => handleSelectChange('area', v)} disabled={!selectedSubCity}>
+   432→                      <SelectTrigger id="area" className="text-sm sm:text-base"><SelectValue placeholder={selectedSubCity ? 'Select / Filadhu' : 'Select sub-city first'} /></SelectTrigger>
+   433→                      <SelectContent>{areas.map((a) => (<SelectItem key={a} value={a}>{a}</SelectItem>))}</SelectContent>
+   434→                    </Select>
+   435→                  </div>
+   436→                </div>
+   437→                {shown('specificAddress') && (
+   438→                  <div className="space-y-1.5 sm:space-y-2">
+   439→                    <FieldLabel id="specificAddress" en={label('specificAddress').en} or={label('specificAddress').or} required={req('specificAddress')} />
+   440→                    <Input id="specificAddress" name="specificAddress" placeholder="Landmark, street, plot number" value={formData.specificAddress} onChange={handleChange} className="text-sm sm:text-base" />
+   441→                  </div>
+   442→                )}
+   443→                {/* Admin-added custom questions of this step (Settings → Survey → Add question) */}
+   444→                {customQuestionsForStep(fields, 1).map((f) => (
+   445→                  <CustomQuestionField key={f.key} field={f} value={customAnswers[f.key] ?? ''} onChange={(v) => setCustom(f.key, v)} idPrefix="ind-custom" />
+   446→                ))}
+   447→              </CardContent>
+   448→            </>
+   449→          )}
+   450→
+   451→          {/* Step 2: Registration & Size */}
+   452→          {currentStep === 2 && (
+   453→            <>
+   454→              <CardHeader className="pb-2 sm:pb-3">
+   455→                <CardTitle className="flex items-center gap-1.5 text-base sm:gap-2 sm:text-lg">
+   456→                  <FileText className="h-4 w-4 shrink-0 text-teal-600 sm:h-5 sm:w-5" />
+   457→                  <span className="leading-tight">Galmee fi Safiisaa<br /><span className="text-sm font-normal text-muted-foreground sm:text-base">Registration &amp; size</span></span>
+   458→                </CardTitle>
+   459→                <CardDescription className="text-xs sm:text-sm">License, ownership and workforce details</CardDescription>
+   460→              </CardHeader>
+   461→              <CardContent className="space-y-3 sm:space-y-4">
+   462→                {shown('licenseNumber') && (
+   463→                  <div className="space-y-1.5 sm:space-y-2">
+   464→                    <FieldLabel id="licenseNumber" en={label('licenseNumber').en} or={label('licenseNumber').or} required={req('licenseNumber')} />
+   465→                    <Input id="licenseNumber" name="licenseNumber" placeholder="e.g., BW/IC/2015/0234" value={formData.licenseNumber} onChange={handleChange} className="text-sm sm:text-base" />
+   466→                  </div>
+   467→                )}
+   468→                {shown('ownershipType') && (
+   469→                  <div className="space-y-1.5 sm:space-y-2">
+   470→                    <FieldLabel id="ownershipType" en={label('ownershipType').en} or={label('ownershipType').or} required={req('ownershipType')} />
+   471→                    <RadioGroup value={formData.ownershipType} onValueChange={(v) => handleSelectChange('ownershipType', v)} className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+   472→                      {OWNERSHIP_TYPES.map((t) => (
+   473→                        <div key={t} className="flex items-center space-x-2 rounded-lg border p-2.5 has-data-[state=checked]:border-teal-500 has-data-[state=checked]:bg-teal-50">
+   474→                          <RadioGroupItem value={t} id={`ownership-${t}`} />
+   475→                          <Label htmlFor={`ownership-${t}`} className="cursor-pointer text-xs sm:text-sm font-normal">{t}</Label>
+   476→                        </div>
+   477→                      ))}
+   478→                    </RadioGroup>
+   479→                  </div>
+   480→                )}
+   481→                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
+   482→                  <div className="space-y-1.5 sm:space-y-2">
+   483→                    <FieldLabel id="employeeCount" en={label('employeeCount').en} or={label('employeeCount').or} required={req('employeeCount')} />
+   484→                    <Input id="employeeCount" name="employeeCount" type="number" min="0" placeholder="e.g., 25" value={formData.employeeCount} onChange={handleChange} required className="text-sm sm:text-base" />
+   485→                  </div>
+   486→                  {shown('startupCapital') && (
+   487→                    <div className="space-y-1.5 sm:space-y-2">
+   488→                      <FieldLabel id="startupCapital" en={label('startupCapital').en} or={label('startupCapital').or} required={req('startupCapital')} />
+   489→                      <Input id="startupCapital" name="startupCapital" type="number" min="0" placeholder="e.g., 500000" value={formData.startupCapital} onChange={handleChange} className="text-sm sm:text-base" />
+   490→                    </div>
+   491→                  )}
+   492→                </div>
+   493→                {/* Employees by sex (male / female) — admin can hide this question */}
+   494→                {shown('employeeSex') && (
+   495→                  <div className="rounded-lg border border-teal-100 bg-teal-50/50 p-3 space-y-2.5">
+   496→                    <div className="flex items-center justify-between gap-2">
+   497→                      <FieldLabel id="maleEmployees" en={label('employeeSex').en} or={label('employeeSex').or} />
+   498→                      <span className="shrink-0 rounded-full bg-teal-100 px-2 py-0.5 text-[9px] font-medium text-teal-700 sm:text-[10px]">Optional / Filannoo</span>
+   499→                    </div>
+   500→                    <div className="grid grid-cols-2 gap-3">
+   501→                      <div className="space-y-1.5">
+   502→                        <Label htmlFor="maleEmployees" className="text-xs">Male / Dhiira</Label>
+   503→                        <Input id="maleEmployees" name="maleEmployees" type="number" min="0" placeholder="e.g., 12" value={formData.maleEmployees} onChange={handleSexChange} className="text-sm sm:text-base" />
+   504→                      </div>
+   505→                      <div className="space-y-1.5">
+   506→                        <Label htmlFor="femaleEmployees" className="text-xs">Female / Dubartii</Label>
+   507→                        <Input id="femaleEmployees" name="femaleEmployees" type="number" min="0" placeholder="e.g., 13" value={formData.femaleEmployees} onChange={handleSexChange} className="text-sm sm:text-base" />
+   508→                      </div>
+   509→                    </div>
+   510→                    <p className="text-[10px] leading-snug text-muted-foreground">Male + Female should equal the Employee Count — leave empty if not known / Dhiira fi Dubartii lakkoofsa waliigalaa wajjin wal qabachuu qabu</p>
+   511→                  </div>
+   512→                )}
+   513→                {/* Environmental compliance — admin can hide any question */}
+   514→                {(shown('hasEia') || shown('hasEmp') || shown('hasEa')) && (
+   515→                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
+   516→                    {shown('hasEia') && (
+   517→                      <div className="space-y-1.5 sm:space-y-2">
+   518→                        <FieldLabel id="eia-yes" en={label('hasEia').en} or={label('hasEia').or} />
+   519→                        <RadioGroup value={formData.hasEia} onValueChange={(v) => handleSelectChange('hasEia', v)} className="flex gap-4">
+   520→                          <div className="flex items-center space-x-2 rounded-lg border px-3 py-2 has-data-[state=checked]:border-teal-500 has-data-[state=checked]:bg-teal-50">
+   521→                            <RadioGroupItem value="yes" id="eia-yes" />
+   522→                            <Label htmlFor="eia-yes" className="cursor-pointer text-xs sm:text-sm">Yes / Eyee</Label>
+   523→                          </div>
+   524→                          <div className="flex items-center space-x-2 rounded-lg border px-3 py-2 has-data-[state=checked]:border-teal-500 has-data-[state=checked]:bg-teal-50">
+   525→                            <RadioGroupItem value="no" id="eia-no" />
+   526→                            <Label htmlFor="eia-no" className="cursor-pointer text-xs sm:text-sm">No / Lakki</Label>
+   527→                          </div>
+   528→                        </RadioGroup>
+   529→                        {formData.hasEia === 'yes' && shown('eiaApprovalDate') && (
+   530→                          <div className="space-y-1.5">
+   531→                            <FieldLabel id="eiaApprovalDate" en={label('eiaApprovalDate').en} or={label('eiaApprovalDate').or} required={req('eiaApprovalDate')} />
+   532→                            <Input id="eiaApprovalDate" name="eiaApprovalDate" type="date" value={formData.eiaApprovalDate} onChange={handleChange} className="text-sm sm:text-base" />
+   533→                          </div>
+   534→                        )}
+   535→                      </div>
+   536→                    )}
+   537→                    {shown('hasEmp') && (
+   538→                      <div className="space-y-1.5 sm:space-y-2">
+   539→                        <FieldLabel id="emp-yes" en={label('hasEmp').en} or={label('hasEmp').or} />
+   540→                        <RadioGroup value={formData.hasEmp} onValueChange={(v) => handleSelectChange('hasEmp', v)} className="flex gap-4">
+   541→                          <div className="flex items-center space-x-2 rounded-lg border px-3 py-2 has-data-[state=checked]:border-teal-500 has-data-[state=checked]:bg-teal-50">
+   542→                            <RadioGroupItem value="yes" id="emp-yes" />
+   543→                            <Label htmlFor="emp-yes" className="cursor-pointer text-xs sm:text-sm">Yes / Eyee</Label>
+   544→                          </div>
+   545→                          <div className="flex items-center space-x-2 rounded-lg border px-3 py-2 has-data-[state=checked]:border-teal-500 has-data-[state=checked]:bg-teal-50">
+   546→                            <RadioGroupItem value="no" id="emp-no" />
+   547→                            <Label htmlFor="emp-no" className="cursor-pointer text-xs sm:text-sm">No / Lakki</Label>
+   548→                          </div>
+   549→                        </RadioGroup>
+   550→                        {formData.hasEmp === 'yes' && shown('empApprovalDate') && (
+   551→                          <div className="space-y-1.5">
+   552→                            <FieldLabel id="empApprovalDate" en={label('empApprovalDate').en} or={label('empApprovalDate').or} required={req('empApprovalDate')} />
+   553→                            <Input id="empApprovalDate" name="empApprovalDate" type="date" value={formData.empApprovalDate} onChange={handleChange} className="text-sm sm:text-base" />
+   554→                          </div>
+   555→                        )}
+   556→                      </div>
+   557→                    )}
+   558→                    {shown('hasEa') && (
+   559→                      <div className="space-y-1.5 sm:space-y-2">
+   560→                        <FieldLabel id="ea-yes" en={label('hasEa').en} or={label('hasEa').or} />
+   561→                        <RadioGroup value={formData.hasEa} onValueChange={(v) => handleSelectChange('hasEa', v)} className="flex gap-4">
+   562→                          <div className="flex items-center space-x-2 rounded-lg border px-3 py-2 has-data-[state=checked]:border-teal-500 has-data-[state=checked]:bg-teal-50">
+   563→                            <RadioGroupItem value="yes" id="ea-yes" />
+   564→                            <Label htmlFor="ea-yes" className="cursor-pointer text-xs sm:text-sm">Yes / Eyee</Label>
+   565→                          </div>
+   566→                          <div className="flex items-center space-x-2 rounded-lg border px-3 py-2 has-data-[state=checked]:border-teal-500 has-data-[state=checked]:bg-teal-50">
+   567→                            <RadioGroupItem value="no" id="ea-no" />
+   568→                            <Label htmlFor="ea-no" className="cursor-pointer text-xs sm:text-sm">No / Lakki</Label>
+   569→                          </div>
+   570→                        </RadioGroup>
+   571→                        {formData.hasEa === 'yes' && shown('eaApprovalDate') && (
+   572→                          <div className="space-y-1.5">
+   573→                            <FieldLabel id="eaApprovalDate" en={label('eaApprovalDate').en} or={label('eaApprovalDate').or} required={req('eaApprovalDate')} />
+   574→                            <Input id="eaApprovalDate" name="eaApprovalDate" type="date" value={formData.eaApprovalDate} onChange={handleChange} className="text-sm sm:text-base" />
+   575→                          </div>
+   576→                        )}
+   577→                      </div>
+   578→                    )}
+   579→                  </div>
+   580→                )}
+   581→                {/* Current operational status — Active / Inactive radio question */}
+   582→                {shown('currentStatus') && (
+   583→                  <div className="space-y-1.5 sm:space-y-2">
+   584→                    <FieldLabel id="status-active" en={label('currentStatus').en} or={label('currentStatus').or} required={req('currentStatus')} />
+   585→                    <RadioGroup value={formData.currentStatus} onValueChange={(v) => handleSelectChange('currentStatus', v)} className="flex gap-4">
+   586→                      <div className="flex items-center space-x-2 rounded-lg border px-3 py-2 has-data-[state=checked]:border-teal-500 has-data-[state=checked]:bg-teal-50">
+   587→                        <RadioGroupItem value="ACTIVE" id="status-active" />
+   588→                        <Label htmlFor="status-active" className="cursor-pointer text-xs sm:text-sm">Active</Label>
+   589→                      </div>
+   590→                      <div className="flex items-center space-x-2 rounded-lg border px-3 py-2 has-data-[state=checked]:border-amber-500 has-data-[state=checked]:bg-amber-50">
+   591→                        <RadioGroupItem value="INACTIVE" id="status-inactive" />
+   592→                        <Label htmlFor="status-inactive" className="cursor-pointer text-xs sm:text-sm">Inactive</Label>
+   593→                      </div>
+   594→                    </RadioGroup>
+   595→                  </div>
+   596→                )}
+   597→                {/* Admin-added custom questions of this step (Settings → Survey → Add question) */}
+   598→                {customQuestionsForStep(fields, 2).map((f) => (
+   599→                  <CustomQuestionField key={f.key} field={f} value={customAnswers[f.key] ?? ''} onChange={(v) => setCustom(f.key, v)} idPrefix="ind-custom" />
+   600→                ))}
+   601→              </CardContent>
+   602→            </>
+   603→          )}
+   604→
+   605→          {/* Step 3: Contact */}
+   606→          {currentStep === 3 && (
+   607→            <>
+   608→              <CardHeader className="pb-2 sm:pb-3">
+   609→                <CardTitle className="flex items-center gap-1.5 text-base sm:gap-2 sm:text-lg">
+   610→                  <UserCircle className="h-4 w-4 shrink-0 text-teal-600 sm:h-5 sm:w-5" />
+   611→                  <span className="leading-tight">Odeeffannoo Quunnamtii<br /><span className="text-sm font-normal text-muted-foreground sm:text-base">Contact information</span></span>
+   612→                </CardTitle>
+   613→                <CardDescription className="text-xs sm:text-sm">Who we can reach about this establishment</CardDescription>
+   614→              </CardHeader>
+   615→              <CardContent className="space-y-3 sm:space-y-4">
+   616→                <div className="space-y-1.5 sm:space-y-2">
+   617→                  <FieldLabel id="contactName" en={label('contactName').en} or={label('contactName').or} required={req('contactName')} />
+   618→                  <Input id="contactName" name="contactName" placeholder="Full name of manager / owner" value={formData.contactName} onChange={handleChange} required className="text-sm sm:text-base" />
+   619→                </div>
+   620→                <div className="space-y-1.5 sm:space-y-2">
+   621→                  <FieldLabel id="contactPhone" en={label('contactPhone').en} or={label('contactPhone').or} required={req('contactPhone')} />
+   622→                  <Input id="contactPhone" name="contactPhone" type="tel" placeholder="+251 9X XXX XXXX or 09XXXXXXXX" value={formData.contactPhone} onChange={handleChange} required className="text-sm sm:text-base" />
+   623→                  <p className="text-[10px] text-muted-foreground">Ethiopian format: +251 9X XXX XXXX or 09XXXXXXXX</p>
+   624→                </div>
+   625→                {/* Admin-added custom questions of this step (Settings → Survey → Add question) */}
+   626→                {customQuestionsForStep(fields, 3).map((f) => (
+   627→                  <CustomQuestionField key={f.key} field={f} value={customAnswers[f.key] ?? ''} onChange={(v) => setCustom(f.key, v)} idPrefix="ind-custom" />
+   628→                ))}
+   629→              </CardContent>
+   630→            </>
+   631→          )}
+   632→
+   633→          {/* Step 4: Review */}
+   634→          {currentStep === 4 && (
+   635→            <>
+   636→              <CardHeader className="pb-2 sm:pb-3">
+   637→                <CardTitle className="flex items-center gap-1.5 text-base sm:gap-2 sm:text-lg">
+   638→                  <Eye className="h-4 w-4 shrink-0 text-teal-600 sm:h-5 sm:w-5" />
+   639→                  <span className="leading-tight">Mirkeenya Daataa<br /><span className="text-sm font-normal text-muted-foreground sm:text-base">Review &amp; confirm</span></span>
+   640→                </CardTitle>
+   641→                <CardDescription className="text-xs sm:text-sm">Check all information before submitting</CardDescription>
+   642→              </CardHeader>
+   643→              <CardContent className="space-y-3 sm:space-y-4">
+   644→                <div className="rounded-lg border bg-slate-50">
+   645→                  {reviewItems.map((item) => (
+   646→                    <div key={item.label} className="flex items-start justify-between gap-3 border-b border-slate-100 px-3 py-2 last:border-b-0">
+   647→                      <span className="shrink-0 text-[11px] text-muted-foreground sm:text-xs">{item.label}</span>
+   648→                      <span className="text-right text-xs font-medium sm:text-sm">{item.value || '—'}</span>
+   649→                    </div>
+   650→                  ))}
+   651→                </div>
+   652→                <div className="rounded-lg border border-amber-200 bg-amber-50 p-3">
+   653→                  <p className="mb-2 text-xs font-medium text-amber-900 sm:text-sm">
+   654→                    I confirm that the information provided is true and authenticated / Ani daataan kenname dhugaa fi mirkanaa&#39;eef mirkaneera
+   655→                  </p>
+   656→                  <RadioGroup value={dataConfirmed} onValueChange={setDataConfirmed} className="flex gap-4">
+   657→                    <div className="flex items-center space-x-2">
+   658→                      <RadioGroupItem value="yes" id="confirm-yes" />
+   659→                      <Label htmlFor="confirm-yes" className="cursor-pointer text-xs sm:text-sm">Yes / Eyee</Label>
+   660→                    </div>
+   661→                    <div className="flex items-center space-x-2">
+   662→                      <RadioGroupItem value="no" id="confirm-no" />
+   663→                      <Label htmlFor="confirm-no" className="cursor-pointer text-xs sm:text-sm">No / Lakki</Label>
+   664→                    </div>
+   665→                  </RadioGroup>
+   666→                </div>
+   667→              </CardContent>
+   668→            </>
+   669→          )}
+   670→        </Card>
+   671→
+   672→        {/* Navigation Buttons */}
+   673→        <div className="mt-3 flex gap-2 sm:mt-4 sm:gap-3">
+   674→          {currentStep > 1 && (
+   675→            <Button type="button" variant="outline" onClick={prevStep} className="flex-1 text-sm sm:text-base">
+   676→              <ChevronLeft className="h-4 w-4" />
+   677→              Back / Gara Duubatti
+   678→            </Button>
+   679→          )}
+   680→          {currentStep < STEPS.length ? (
+   681→            <Button type="button" onClick={nextStep} className="flex-[2] bg-teal-600 text-sm text-white hover:bg-teal-700 sm:text-base">
+   682→              Next / Itti fufi
+   683→              <ChevronRight className="h-4 w-4" />
+   684→            </Button>
+   685→          ) : (
+   686→            <Button type="submit" disabled={isSubmitting} className="flex-[2] bg-teal-600 text-sm text-white hover:bg-teal-700 sm:text-base">
+   687→              {isSubmitting ? (
+   688→                <>
+   689→                  <Loader2 className="h-4 w-4 animate-spin" />
+   690→                  Submitting...
+   691→                </>
+   692→              ) : (
+   693→                <>
+   694→                  <Check className="h-4 w-4" />
+   695→                  Submit Survey / Galchi
+   696→                </>
+   697→              )}
+   698→            </Button>
+   699→          )}
+   700→        </div>
+   701→      </form>
+   702→    </div>
+   703→  );
+   704→}
+   705→
