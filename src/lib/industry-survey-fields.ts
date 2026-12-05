@@ -100,6 +100,16 @@ export const INDUSTRY_SURVEY_FIELDS: IndustrySurveyFieldDef[] = [
     requiredFixed: true,
   },
   {
+    key: 'subSector',
+    step: 1,
+    labelEn: 'Sub-Sector / Goossa Xiqqaa',
+    labelOr: 'Goossa Xiqqaa',
+    input: 'select',
+    required: false,
+    locked: false,
+    requiredFixed: false,
+  },
+  {
     key: 'subCity',
     step: 1,
     labelEn: 'Sub-City',

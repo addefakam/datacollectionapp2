@@ -105,6 +105,7 @@ model Industry {
   id                String   @id @default(cuid())
   establishmentName String
   sector            String
+  subSector         String? // Sub-Industry Sector (Sub-Goossota Indastrii) chosen for the sector
   subCity           String
   area              String
   specificAddress   String
@@ -513,8 +514,25 @@ model IndustryCategory {
   id        String   @id @default(cuid())
   name      String   @unique
   sortOrder Int      @default(0)
+  subCategories IndustrySubCategory[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+// Second level of the Industry sector taxonomy: sub-sectors grouped under
+// each sector ("Sub-Industry Sectors / Sub-Goossota Indastrii"). Deleting a
+// sector cascades to its sub-sectors; records keep their stored name string.
+model IndustrySubCategory {
+  id        String           @id @default(cuid())
+  name      String
+  categoryId String
+  category  IndustryCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  sortOrder Int              @default(0)
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  @@unique([categoryId, name])
+  @@index([categoryId])
 }
 
 // Simple key-value store for app-wide configuration (admin editable),

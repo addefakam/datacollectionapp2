@@ -8,9 +8,18 @@ export async function GET() {
     // Sectors follow the admin-managed list (Administration → Settings → Sectors)
     // — fall back to the registry defaults when the database has none yet.
     let validSectors: string[] = SECTORS;
+    let validSubSectors: { sector: string; name: string }[] = [];
     try {
-      const cats = await db.industryCategory.findMany({ orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] });
-      if (cats.length > 0) validSectors = cats.map((c) => c.name);
+      const cats = await db.industryCategory.findMany({
+        orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+        include: { subCategories: { orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] } },
+      });
+      if (cats.length > 0) {
+        validSectors = cats.map((c) => c.name);
+        validSubSectors = cats.flatMap((c) =>
+          c.subCategories.map((s) => ({ sector: c.name, name: s.name }))
+        );
+      }
     } catch {
       // database unavailable — keep the registry defaults
     }
@@ -23,6 +32,7 @@ export async function GET() {
     const columns = [
       { header: 'Establishment Name / Maqaa Indastrii', key: 'establishmentName', width: 30 },
       { header: 'Sector / Goossa Indastrii', key: 'sector', width: 26 },
+      { header: 'Sub-Sector / Goossa Xiqqaa', key: 'subSector', width: 24 },
       { header: 'Sub-City / Kututtaa Maggalaa', key: 'subCity', width: 25 },
       { header: 'Werreda', key: 'area', width: 22 },
       { header: 'Specific Address / Baka Addaa', key: 'specificAddress', width: 30 },
@@ -59,6 +69,7 @@ export async function GET() {
     sheet.addRow({
       establishmentName: 'BISHOFTU FLOUR FACTORY',
       sector: 'Flour Mill & Grain Processing',
+      subSector: '',
       subCity: 'Bishoftu Central',
       area: 'Bishoftu 01',
       specificAddress: 'Near Industrial Zone',
@@ -81,6 +92,7 @@ export async function GET() {
     sheet.addRow({
       establishmentName: 'DUKAM FURNITURE WORKS',
       sector: 'Wood & Furniture',
+      subSector: '',
       subCity: 'Dukam',
       area: 'Odaa Nabee',
       specificAddress: 'Main Road, Beside Garage',
@@ -109,27 +121,33 @@ export async function GET() {
       '',
       '1. Establishment Name is required; all other fields except License Number and Startup Capital are required',
       '2. Sector: use one of the listed sectors (see below)',
-      '3. Sub-City: e.g., Dukam or Bishoftu Central (use the sub-cities configured in the app)',
-      '4. Werreda: the werreda/area name under the sub-city',
-      '5. Specific Address: street name, landmark, or description',
-      '6. License Number: optional official license number',
-      '7. Ownership Type: one of - ' + OWNERSHIP_TYPES.join(', '),
-      '8. EIA: Yes or No — Environmental Impact Assessment done? (Qorannoo Naannoo)',
-      '9. EIA Date of Approval: when EIA is Yes — date the EIA was approved, as YYYY-MM-DD (e.g., 2024-03-15); leave empty when EIA is No',
-      '10. EMP: Yes or No — Environmental Management Plan prepared? (Karoora Naannoo)',
-      '11. EMP Date of Approval: when EMP is Yes — date the EMP was approved, as YYYY-MM-DD; leave empty when EMP is No',
-      '12. EA: Yes or No — Environmental Audit conducted? (Inspeekshinii Naannoo)',
-      '13. EA Date of Approval: when EA is Yes — date the EA was approved, as YYYY-MM-DD; leave empty when EA is No',
-      '14. Current Status: Active or Inactive — is the establishment currently operating? (Haala Ammaa)',
-      '15. Employee Count: total number of employees (number)',
-      '16. Male Employees: number of male employees — optional; Male + Female must equal Employee Count when filled (Dhiira Hojjetaa)',
-      '17. Female Employees: number of female employees — optional; Male + Female must equal Employee Count when filled (Dubartii Hojjetaa)',
-      '18. Startup Capital: optional, in ETB (number)',
-      '19. Contact Person: full name of the contact person',
-      '20. Contact Phone: Ethiopian phone (e.g., +251 91 234 5678 or 0912345678)',
+      '3. Sub-Sector: optional — a sub-sector configured under the chosen sector (Sub-Goossota Indastrii); leave empty if the sector has none',
+      '4. Sub-City: e.g., Dukam or Bishoftu Central (use the sub-cities configured in the app)',
+      '5. Werreda: the werreda/area name under the sub-city',
+      '6. Specific Address: street name, landmark, or description',
+      '7. License Number: optional official license number',
+      '8. Ownership Type: one of - ' + OWNERSHIP_TYPES.join(', '),
+      '9. EIA: Yes or No — Environmental Impact Assessment done? (Qorannoo Naannoo)',
+      '10. EIA Date of Approval: when EIA is Yes — date the EIA was approved, as YYYY-MM-DD (e.g., 2024-03-15); leave empty when EIA is No',
+      '11. EMP: Yes or No — Environmental Management Plan prepared? (Karoora Naannoo)',
+      '12. EMP Date of Approval: when EMP is Yes — date the EMP was approved, as YYYY-MM-DD; leave empty when EMP is No',
+      '13. EA: Yes or No — Environmental Audit conducted? (Inspeekshinii Naannoo)',
+      '14. EA Date of Approval: when EA is Yes — date the EA was approved, as YYYY-MM-DD; leave empty when EA is No',
+      '15. Current Status: Active or Inactive — is the establishment currently operating? (Haala Ammaa)',
+      '16. Employee Count: total number of employees (number)',
+      '17. Male Employees: number of male employees — optional; Male + Female must equal Employee Count when filled (Dhiira Hojjetaa)',
+      '18. Female Employees: number of female employees — optional; Male + Female must equal Employee Count when filled (Dubartii Hojjetaa)',
+      '19. Startup Capital: optional, in ETB (number)',
+      '20. Contact Person: full name of the contact person',
+      '21. Contact Phone: Ethiopian phone (e.g., +251 91 234 5678 or 0912345678)',
       '',
       'Valid sectors:',
       ...validSectors.map((s, i) => `${i + 1}. ${s}`),
+      '',
+      'Valid sub-sectors (optional, per sector):',
+      ...(validSubSectors.length > 0
+        ? validSubSectors.map((s) => `  - ${s.sector} -> ${s.name}`)
+        : ['  (none configured — sub-sector column can stay empty)']),
       '',
       'DO NOT change the header row names!',
       'Delete the example rows before importing your data.',

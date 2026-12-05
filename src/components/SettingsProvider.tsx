@@ -12,6 +12,8 @@ export interface SubCityData {
 export interface CategoryData {
   id: string;
   name: string;
+  /** Sub-sectors under this sector ("Sub-Goossota Indastrii"). */
+  subCategories?: { id: string; name: string }[];
 }
 
 interface CachedSettings {
@@ -25,6 +27,8 @@ interface SettingsContextValue extends CachedSettings {
   sectors: string[];
   /** Areas for a sub-city name (empty string-safe). */
   areasFor: (subCityName: string) => string[];
+  /** Sub-sector names under a sector name (empty string-safe). */
+  subSectorsFor: (sectorName: string) => string[];
   /** Reload lists from the server (e.g. after admin edits). */
   reload: () => Promise<void>;
 }
@@ -175,9 +179,15 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     [subCities]
   );
 
+  const subSectorsFor = useCallback(
+    (sectorName: string) =>
+      categories.find((c) => c.name === sectorName)?.subCategories?.map((s) => s.name) ?? [],
+    [categories]
+  );
+
   const value = useMemo(
-    () => ({ subCities, categories, sectors, loading, areasFor, reload }),
-    [subCities, categories, sectors, loading, areasFor, reload]
+    () => ({ subCities, categories, sectors, loading, areasFor, subSectorsFor, reload }),
+    [subCities, categories, sectors, loading, areasFor, subSectorsFor, reload]
   );
 
   return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;

@@ -32,6 +32,7 @@ export async function GET(request: NextRequest) {
     const headers = [
       'Establishment Name',
       'Sector',
+      'Sub-Sector',
       'Sub-City',
       'Werreda',
       'Specific Address',
@@ -60,6 +61,7 @@ export async function GET(request: NextRequest) {
     const rows = industries.map((ind) => [
       ind.establishmentName,
       ind.sector,
+      ind.subSector || '',
       ind.subCity,
       ind.area,
       ind.specificAddress,

@@ -82,6 +82,26 @@ export async function PUT(
 
     const capital = body.startupCapital != null && body.startupCapital !== '' ? Number(body.startupCapital) : null;
 
+    // Sub-sector integrity: when the payload mentions it, the value (possibly
+    // empty = cleared) must belong to the effective sector of the record.
+    let subSector: string | null | undefined = undefined;
+    if (body.subSector !== undefined) {
+      subSector = typeof body.subSector === 'string' ? body.subSector.trim() : null;
+      if (subSector) {
+        const effectiveSector = body.sector ?? existing.sector;
+        const parent = await db.industryCategory.findUnique({
+          where: { name: effectiveSector },
+          include: { subCategories: true },
+        });
+        if (!parent?.subCategories.some((s) => s.name === subSector)) {
+          return NextResponse.json(
+            { error: `Sub-sector "${subSector}" does not belong to sector "${effectiveSector}"` },
+            { status: 400 }
+          );
+        }
+      }
+    }
+
     // Admin-added custom questions (Settings → Survey → Add question) — when
     // the payload mentions them, sanitize against the saved questionnaire and
     // enforce the required ones; otherwise keep the stored answers untouched.
@@ -106,6 +126,7 @@ export async function PUT(
       data: {
         establishmentName: body.establishmentName ?? existing.establishmentName,
         sector: body.sector ?? existing.sector,
+        subSector: subSector !== undefined ? subSector : existing.subSector,
         subCity: body.subCity ?? existing.subCity,
         area: body.area ?? existing.area,
         specificAddress: body.specificAddress ?? existing.specificAddress,

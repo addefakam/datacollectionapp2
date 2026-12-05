@@ -34,7 +34,11 @@ export async function POST(request: NextRequest) {
       if (val.includes('establishment') || val.includes('maqaa indastrii') || (val.includes('name') && !val.includes('owner') && !val.includes('contact') && !val.includes('surveyor'))) {
         headers.establishmentName = colNumber;
       }
-      if (val.includes('sector') || val.includes('goossa indastrii') || val.includes('category')) {
+      // Sub-Sector must be matched BEFORE the sector rule — its header also
+      // contains the word "sector" ("Sub-Sector / Goossa Xiqqaa").
+      if (val.includes('sub-sector') || val.includes('subsector') || val.includes('goossa xiqqaa')) {
+        headers.subSector = colNumber;
+      } else if (val.includes('sector') || val.includes('goossa indastrii') || val.includes('category')) {
         headers.sector = colNumber;
       }
       if (val.includes('sub-city') || val.includes('subcity') || val.includes('kuttaa')) {
@@ -137,6 +141,7 @@ export async function POST(request: NextRequest) {
       if (!establishmentName) continue; // skip empty rows
 
       const sector = getCell(headers.sector!);
+      const subSectorName = headers.subSector ? getCell(headers.subSector) : '';
       const subCity = getCell(headers.subCity!);
       const area = getCell(headers.area!);
       const specificAddress = getCell(headers.specificAddress!);
@@ -177,6 +182,18 @@ export async function POST(request: NextRequest) {
         continue;
       }
 
+      // Sub-sector integrity: a given value must belong to the row's sector.
+      if (subSectorName) {
+        const parent = await db.industryCategory.findFirst({
+          where: { name: sector, subCategories: { some: { name: subSectorName } } },
+        });
+        if (!parent) {
+          results.failed++;
+          results.errors.push(`Row ${rowNum}: Sub-sector "${subSectorName}" does not belong to sector "${sector}"`);
+          continue;
+        }
+      }
+
       const phoneClean = contactPhone.replace(/[\s-]/g, '');
       if (!phoneRegex.test(phoneClean)) {
         results.failed++;
@@ -191,6 +208,7 @@ export async function POST(request: NextRequest) {
           data: {
             establishmentName,
             sector,
+            subSector: subSectorName || null,
             subCity,
             area,
             specificAddress,

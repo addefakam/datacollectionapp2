@@ -85,6 +85,7 @@ interface Industry {
   id: string;
   establishmentName: string;
   sector: string;
+  subSector: string | null;
   subCity: string;
   area: string;
   specificAddress: string;
@@ -112,6 +113,7 @@ interface Industry {
 interface EditForm {
   establishmentName: string;
   sector: string;
+  subSector: string;
   subCity: string;
   area: string;
   specificAddress: string;
@@ -143,6 +145,7 @@ const fmtCapital = (v: number | null) => (v != null ? v.toLocaleString('en-US') 
 const INDUSTRY_COLUMNS: ColumnDef[] = [
   { key: 'establishment', label: 'Establishment' },
   { key: 'sector', label: 'Sector' },
+  { key: 'subSector', label: 'Sub-Sector' },
   { key: 'subCity', label: 'Sub-City' },
   { key: 'werreda', label: 'Werreda' },
   { key: 'licenseNo', label: 'License No' },
@@ -159,13 +162,14 @@ const INDUSTRY_COLUMNS: ColumnDef[] = [
 export default function IndustryList({ refreshTrigger }: IndustryListProps) {
   const colVis = useColumnVisibility('industry-records', INDUSTRY_COLUMNS);
   const { toast } = useToast();
-  const { subCities, sectors, areasFor } = useSettings();
+  const { subCities, sectors, areasFor, subSectorsFor } = useSettings();
   const [data, setData] = useState<Industry[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [filterSubCity, setFilterSubCity] = useState('');
   const [filterArea, setFilterArea] = useState('');
   const [filterSector, setFilterSector] = useState('');
+  const [filterSubSector, setFilterSubSector] = useState('');
   const [areas, setAreas] = useState<string[]>([]);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -212,6 +216,7 @@ export default function IndustryList({ refreshTrigger }: IndustryListProps) {
       if (filterSubCity) params.set('subCity', filterSubCity);
       if (filterArea) params.set('area', filterArea);
       if (filterSector) params.set('sector', filterSector);
+      if (filterSubSector) params.set('subSector', filterSubSector);
       params.set('page', String(page));
       params.set('limit', String(PAGE_SIZE));
 
@@ -226,7 +231,7 @@ export default function IndustryList({ refreshTrigger }: IndustryListProps) {
     } finally {
       setLoading(false);
     }
-  }, [search, filterSubCity, filterArea, filterSector, page, toast]);
+  }, [search, filterSubCity, filterArea, filterSector, filterSubSector, page, toast]);
 
   useEffect(() => {
     fetchData();
@@ -260,6 +265,7 @@ export default function IndustryList({ refreshTrigger }: IndustryListProps) {
     setEditForm({
       establishmentName: item.establishmentName,
       sector: item.sector,
+      subSector: item.subSector || '',
       subCity: item.subCity,
       area: item.area,
       specificAddress: item.specificAddress,
@@ -329,6 +335,7 @@ export default function IndustryList({ refreshTrigger }: IndustryListProps) {
       if (filterSubCity) params.set('subCity', filterSubCity);
       if (filterArea) params.set('area', filterArea);
       if (filterSector) params.set('sector', filterSector);
+      if (filterSubSector) params.set('subSector', filterSubSector);
       const res = await fetch(`/api/industries/export${format === 'excel' ? '/excel' : ''}?${params}`);
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
@@ -414,12 +421,19 @@ export default function IndustryList({ refreshTrigger }: IndustryListProps) {
           </div>
 
           {/* Filters */}
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-2">
-            <Select value={filterSector || undefined} onValueChange={(v) => { setFilterSector(v === 'all' ? '' : v); setPage(1); }}>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4 sm:gap-2">
+            <Select value={filterSector || undefined} onValueChange={(v) => { setFilterSector(v === 'all' ? '' : v); setFilterSubSector(''); setPage(1); }}>
               <SelectTrigger className="text-xs sm:text-sm"><SelectValue placeholder="All sectors" /></SelectTrigger>
               <SelectContent className="max-h-64">
                 <SelectItem value="all">All sectors</SelectItem>
                 {sectors.map((s) => (<SelectItem key={s} value={s}>{s}</SelectItem>))}
+              </SelectContent>
+            </Select>
+            <Select value={filterSubSector || undefined} onValueChange={(v) => { setFilterSubSector(v === 'all' ? '' : v); setPage(1); }} disabled={!filterSector}>
+              <SelectTrigger className="text-xs sm:text-sm"><SelectValue placeholder={filterSector ? 'All sub-sectors' : 'Select sector first'} /></SelectTrigger>
+              <SelectContent className="max-h-64">
+                <SelectItem value="all">All sub-sectors</SelectItem>
+                {subSectorsFor(filterSector).map((s) => (<SelectItem key={s} value={s}>{s}</SelectItem>))}
               </SelectContent>
             </Select>
             <Select value={filterSubCity || undefined} onValueChange={(v) => { handleSubCityFilterChange(v === 'all' ? '' : v); }}>
@@ -481,6 +495,7 @@ export default function IndustryList({ refreshTrigger }: IndustryListProps) {
                     <TableHead className="w-10 text-center font-semibold text-teal-900/60">##</TableHead>
                     {colVis.isVisible('establishment') && (<TableHead className="font-semibold uppercase tracking-wider text-[10px] text-teal-900/60">Establishment</TableHead>)}
                     {colVis.isVisible('sector') && (<TableHead className="font-semibold uppercase tracking-wider text-[10px] text-teal-900/60">Sector</TableHead>)}
+                    {colVis.isVisible('subSector') && (<TableHead className="font-semibold uppercase tracking-wider text-[10px] text-teal-900/60">Sub-Sector</TableHead>)}
                     {colVis.isVisible('subCity') && (<TableHead className="font-semibold uppercase tracking-wider text-[10px] text-teal-900/60">Sub-City</TableHead>)}
                     {colVis.isVisible('werreda') && (<TableHead className="font-semibold uppercase tracking-wider text-[10px] text-teal-900/60">Werreda</TableHead>)}
                     {colVis.isVisible('licenseNo') && (<TableHead className="font-semibold uppercase tracking-wider text-[10px] text-teal-900/60">License No</TableHead>)}
@@ -510,6 +525,15 @@ export default function IndustryList({ refreshTrigger }: IndustryListProps) {
                       {colVis.isVisible('sector') && (
                         <TableCell className="max-w-[130px]">
                           <Badge variant="outline" className="max-w-full truncate bg-teal-50 text-[10px] font-normal text-teal-700" title={item.sector}>{item.sector}</Badge>
+                        </TableCell>
+                      )}
+                      {colVis.isVisible('subSector') && (
+                        <TableCell className="max-w-[130px]">
+                          {item.subSector ? (
+                            <Badge variant="outline" className="max-w-full truncate bg-teal-50/60 text-[10px] font-normal text-teal-600" title={item.subSector}>{item.subSector}</Badge>
+                          ) : (
+                            <span className="text-[10px] text-muted-foreground/60">—</span>
+                          )}
                         </TableCell>
                       )}
                       {colVis.isVisible('subCity') && (<TableCell className="whitespace-nowrap">{item.subCity}</TableCell>)}
@@ -582,6 +606,9 @@ export default function IndustryList({ refreshTrigger }: IndustryListProps) {
                       </div>
                       <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px] text-muted-foreground">
                         <Badge variant="outline" className="bg-teal-50 text-[10px] text-teal-700">{item.sector}</Badge>
+                        {item.subSector && (
+                          <Badge variant="outline" className="bg-teal-50/60 text-[10px] text-teal-600">{item.subSector}</Badge>
+                        )}
                         <span className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[9px] font-semibold ${item.currentStatus === 'INACTIVE' ? 'bg-amber-100 text-amber-700' : 'bg-green-100 text-green-700'}`}>
                           <span className={`h-1.5 w-1.5 rounded-full ${item.currentStatus === 'INACTIVE' ? 'bg-amber-500' : 'bg-green-500'}`} />
                           {item.currentStatus === 'INACTIVE' ? 'Inactive' : 'Active'}
@@ -687,6 +714,9 @@ export default function IndustryList({ refreshTrigger }: IndustryListProps) {
                   <DialogTitle className="pr-8 text-lg font-bold text-white leading-tight">{viewItem.establishmentName}</DialogTitle>
                   <DialogDescription className="mt-1.5 flex flex-wrap items-center gap-1.5 text-teal-50 text-xs">
                     <span className="rounded-full bg-white/15 px-2 py-0.5 backdrop-blur-sm">{viewItem.sector}</span>
+                    {viewItem.subSector && (
+                      <span className="rounded-full bg-white/15 px-2 py-0.5 backdrop-blur-sm">{viewItem.subSector}</span>
+                    )}
                     <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 backdrop-blur-sm font-semibold ${viewItem.currentStatus === 'INACTIVE' ? 'bg-amber-400/25 text-amber-100' : 'bg-white/15'}`}>
                       {viewItem.currentStatus === 'INACTIVE' ? 'Inactive' : 'Active'}
                     </span>
@@ -851,11 +881,26 @@ export default function IndustryList({ refreshTrigger }: IndustryListProps) {
                 </div>
                 <div className="space-y-2">
                   <Label className="text-xs">Sector / Goossa <span className="text-red-500">*</span></Label>
-                  <Select value={editForm.sector} onValueChange={(v) => setEditForm({ ...editForm, sector: v })}>
+                  <Select value={editForm.sector} onValueChange={(v) => setEditForm({ ...editForm, sector: v, subSector: '' })}>
                     <SelectTrigger className="text-sm"><SelectValue /></SelectTrigger>
                     <SelectContent className="max-h-64">{sectors.map((s) => (<SelectItem key={s} value={s}>{s}</SelectItem>))}</SelectContent>
                   </Select>
                 </div>
+                {subSectorsFor(editForm.sector).length > 0 && (
+                  <div className="space-y-2">
+                    <Label className="text-xs">Sub-Sector / Goossa Xiqqaa</Label>
+                    <Select
+                      value={editForm.subSector || 'none'}
+                      onValueChange={(v) => setEditForm({ ...editForm, subSector: v === 'none' ? '' : v })}
+                    >
+                      <SelectTrigger className="text-sm"><SelectValue placeholder="Select / Filadhu" /></SelectTrigger>
+                      <SelectContent className="max-h-64">
+                        <SelectItem value="none">None / Hin qabu</SelectItem>
+                        {subSectorsFor(editForm.sector).map((s) => (<SelectItem key={s} value={s}>{s}</SelectItem>))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-2">
                     <Label className="text-xs">Sub-City / Kututtaa Maggalaa <span className="text-red-500">*</span></Label>

@@ -17,10 +17,15 @@ export async function GET() {
 
     const categories = await db.industryCategory.findMany({
       orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+      include: { subCategories: { orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] } },
     });
 
     return NextResponse.json({
-      categories: categories.map((c) => ({ id: c.id, name: c.name })),
+      categories: categories.map((c) => ({
+        id: c.id,
+        name: c.name,
+        subCategories: c.subCategories.map((s) => ({ id: s.id, name: s.name })),
+      })),
     });
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);

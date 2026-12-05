@@ -2,7 +2,7 @@
  "generatedFrom": "db/custom.db (schema snapshot for runtime self-heal)",
  "tables": {
   "AgricultureCenter": {
-   "createSql": "CREATE TABLE IF NOT EXISTS \"AgricultureCenter\" (\n    \"id\" TEXT NOT NULL PRIMARY KEY,\n    \"farmName\" TEXT NOT NULL,\n    \"farmType\" TEXT NOT NULL,\n    \"ownershipType\" TEXT NOT NULL,\n    \"subCity\" TEXT NOT NULL,\n    \"area\" TEXT NOT NULL,\n    \"specificAddress\" TEXT NOT NULL,\n    \"licenseNumber\" TEXT,\n    \"landSizeHectares\" REAL NOT NULL DEFAULT 0,\n    \"workerCount\" INTEGER NOT NULL DEFAULT 0,\n    \"maleWorkers\" INTEGER NOT NULL DEFAULT 0,\n    \"femaleWorkers\" INTEGER NOT NULL DEFAULT 0,\n    \"hasIrrigation\" BOOLEAN NOT NULL DEFAULT false,\n    \"hasGreenhouse\" BOOLEAN NOT NULL DEFAULT false,\n    \"hasMachinery\" BOOLEAN NOT NULL DEFAULT false,\n    \"hasStorage\" BOOLEAN NOT NULL DEFAULT false,\n    \"contactName\" TEXT NOT NULL,\n    \"contactPhone\" TEXT NOT NULL,\n    \"surveyorName\" TEXT,\n    \"surveyorId\" TEXT,\n    \"createdAt\" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,\n    \"updatedAt\" DATETIME NOT NULL\n)",
+   "createSql": "CREATE TABLE IF NOT EXISTS \"AgricultureCenter\" (\n    \"id\" TEXT NOT NULL PRIMARY KEY,\n    \"farmName\" TEXT NOT NULL,\n    \"farmType\" TEXT NOT NULL,\n    \"ownershipType\" TEXT NOT NULL,\n    \"subCity\" TEXT NOT NULL,\n    \"area\" TEXT NOT NULL,\n    \"specificAddress\" TEXT NOT NULL,\n    \"licenseNumber\" TEXT,\n    \"landSizeHectares\" REAL NOT NULL DEFAULT 0,\n    \"workerCount\" INTEGER NOT NULL DEFAULT 0,\n    \"maleWorkers\" INTEGER NOT NULL DEFAULT 0,\n    \"femaleWorkers\" INTEGER NOT NULL DEFAULT 0,\n    \"hasIrrigation\" BOOLEAN NOT NULL DEFAULT false,\n    \"hasGreenhouse\" BOOLEAN NOT NULL DEFAULT false,\n    \"hasMachinery\" BOOLEAN NOT NULL DEFAULT false,\n    \"hasStorage\" BOOLEAN NOT NULL DEFAULT false,\n    \"contactName\" TEXT NOT NULL,\n    \"contactPhone\" TEXT NOT NULL,\n    \"surveyorName\" TEXT,\n    \"surveyorId\" TEXT,\n    \"createdAt\" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,\n    \"updatedAt\" DATETIME NOT NULL\n, \"customAnswers\" JSONB)",
    "columns": [
     {
      "name": "id",
@@ -155,6 +155,13 @@
      "name": "updatedAt",
      "type": "DATETIME",
      "notnull": true,
+     "dflt": null,
+     "pk": false
+    },
+    {
+     "name": "customAnswers",
+     "type": "JSONB",
+     "notnull": false,
      "dflt": null,
      "pk": false
     }
@@ -425,6 +432,53 @@
     }
    ]
   },
+  "Department": {
+   "createSql": "CREATE TABLE IF NOT EXISTS \"Department\" (\n    \"id\" TEXT NOT NULL PRIMARY KEY,\n    \"name\" TEXT NOT NULL,\n    \"description\" TEXT,\n    \"sortOrder\" INTEGER NOT NULL DEFAULT 0,\n    \"createdAt\" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,\n    \"updatedAt\" DATETIME NOT NULL\n)",
+   "columns": [
+    {
+     "name": "id",
+     "type": "TEXT",
+     "notnull": true,
+     "dflt": null,
+     "pk": true
+    },
+    {
+     "name": "name",
+     "type": "TEXT",
+     "notnull": true,
+     "dflt": null,
+     "pk": false
+    },
+    {
+     "name": "description",
+     "type": "TEXT",
+     "notnull": false,
+     "dflt": null,
+     "pk": false
+    },
+    {
+     "name": "sortOrder",
+     "type": "INTEGER",
+     "notnull": true,
+     "dflt": "0",
+     "pk": false
+    },
+    {
+     "name": "createdAt",
+     "type": "DATETIME",
+     "notnull": true,
+     "dflt": "CURRENT_TIMESTAMP",
+     "pk": false
+    },
+    {
+     "name": "updatedAt",
+     "type": "DATETIME",
+     "notnull": true,
+     "dflt": null,
+     "pk": false
+    }
+   ]
+  },
   "DonationCampaign": {
    "createSql": "CREATE TABLE IF NOT EXISTS \"DonationCampaign\" (\n        \"id\" TEXT NOT NULL PRIMARY KEY,\n        \"name\" TEXT NOT NULL,\n        \"description\" TEXT,\n        \"totalGoal\" REAL NOT NULL,\n        \"currency\" TEXT NOT NULL DEFAULT 'ETB',\n        \"kindNote\" TEXT,\n        \"startDate\" DATETIME NOT NULL,\n        \"deadline\" DATETIME NOT NULL,\n        \"status\" TEXT NOT NULL DEFAULT 'ACTIVE',\n        \"createdById\" TEXT,\n        \"createdByName\" TEXT,\n        \"createdAt\" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,\n        \"updatedAt\" DATETIME NOT NULL\n    )",
    "columns": [
@@ -522,7 +576,7 @@
    ]
   },
   "DonationCampaignAssignment": {
-   "createSql": "CREATE TABLE IF NOT EXISTS \"DonationCampaignAssignment\" (\n        \"id\" TEXT NOT NULL PRIMARY KEY,\n        \"campaignId\" TEXT NOT NULL,\n        \"departmentId\" TEXT NOT NULL,\n        \"minimumAmount\" REAL NOT NULL,\n        \"note\" TEXT,\n        \"createdAt\" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,\n        \"updatedAt\" DATETIME NOT NULL,\n        CONSTRAINT \"DonationCampaignAssignment_campaignId_fkey\" FOREIGN KEY (\"campaignId\") REFERENCES \"DonationCampaign\" (\"id\") ON DELETE CASCADE ON UPDATE CASCADE,\n        CONSTRAINT \"DonationCampaignAssignment_departmentId_fkey\" FOREIGN KEY (\"departmentId\") REFERENCES \"Department\" (\"id\") ON DELETE RESTRICT ON UPDATE CASCADE\n    )",
+   "createSql": "CREATE TABLE IF NOT EXISTS \"DonationCampaignAssignment\" (\n    \"id\" TEXT NOT NULL PRIMARY KEY,\n    \"campaignId\" TEXT NOT NULL,\n    \"departmentId\" TEXT NOT NULL,\n    \"minimumAmount\" REAL NOT NULL,\n    \"note\" TEXT,\n    \"createdAt\" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,\n    \"updatedAt\" DATETIME NOT NULL,\n    CONSTRAINT \"DonationCampaignAssignment_campaignId_fkey\" FOREIGN KEY (\"campaignId\") REFERENCES \"DonationCampaign\" (\"id\") ON DELETE CASCADE ON UPDATE CASCADE,\n    CONSTRAINT \"DonationCampaignAssignment_departmentId_fkey\" FOREIGN KEY (\"departmentId\") REFERENCES \"Department\" (\"id\") ON DELETE RESTRICT ON UPDATE CASCADE\n)",
    "columns": [
     {
      "name": "id",
@@ -576,7 +630,7 @@
    ]
   },
   "DonationEntry": {
-   "createSql": "CREATE TABLE IF NOT EXISTS \"DonationEntry\" (\n        \"id\" TEXT NOT NULL PRIMARY KEY,\n        \"campaignId\" TEXT NOT NULL,\n        \"departmentId\" TEXT NOT NULL,\n        \"reportDate\" DATETIME NOT NULL,\n        \"cashAmount\" REAL NOT NULL DEFAULT 0,\n        \"inKindValue\" REAL NOT NULL DEFAULT 0,\n        \"inKindDetails\" TEXT,\n        \"donorsCount\" INTEGER NOT NULL DEFAULT 0,\n        \"notes\" TEXT,\n        \"reportedById\" TEXT,\n        \"reportedByName\" TEXT,\n        \"createdAt\" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,\n        \"updatedAt\" DATETIME NOT NULL,\n        CONSTRAINT \"DonationEntry_campaignId_fkey\" FOREIGN KEY (\"campaignId\") REFERENCES \"DonationCampaign\" (\"id\") ON DELETE CASCADE ON UPDATE CASCADE,\n        CONSTRAINT \"DonationEntry_departmentId_fkey\" FOREIGN KEY (\"departmentId\") REFERENCES \"Department\" (\"id\") ON DELETE RESTRICT ON UPDATE CASCADE\n    )",
+   "createSql": "CREATE TABLE IF NOT EXISTS \"DonationEntry\" (\n    \"id\" TEXT NOT NULL PRIMARY KEY,\n    \"campaignId\" TEXT NOT NULL,\n    \"departmentId\" TEXT NOT NULL,\n    \"reportDate\" DATETIME NOT NULL,\n    \"cashAmount\" REAL NOT NULL DEFAULT 0,\n    \"inKindValue\" REAL NOT NULL DEFAULT 0,\n    \"inKindDetails\" TEXT,\n    \"donorsCount\" INTEGER NOT NULL DEFAULT 0,\n    \"notes\" TEXT,\n    \"reportedById\" TEXT,\n    \"reportedByName\" TEXT,\n    \"createdAt\" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,\n    \"updatedAt\" DATETIME NOT NULL,\n    CONSTRAINT \"DonationEntry_campaignId_fkey\" FOREIGN KEY (\"campaignId\") REFERENCES \"DonationCampaign\" (\"id\") ON DELETE CASCADE ON UPDATE CASCADE,\n    CONSTRAINT \"DonationEntry_departmentId_fkey\" FOREIGN KEY (\"departmentId\") REFERENCES \"Department\" (\"id\") ON DELETE RESTRICT ON UPDATE CASCADE\n)",
    "columns": [
     {
      "name": "id",
@@ -672,7 +726,7 @@
    ]
   },
   "EducationCenter": {
-   "createSql": "CREATE TABLE IF NOT EXISTS \"EducationCenter\" (\n    \"id\" TEXT NOT NULL PRIMARY KEY,\n    \"institutionName\" TEXT NOT NULL,\n    \"institutionType\" TEXT NOT NULL,\n    \"ownershipType\" TEXT NOT NULL,\n    \"subCity\" TEXT NOT NULL,\n    \"area\" TEXT NOT NULL,\n    \"specificAddress\" TEXT NOT NULL,\n    \"licenseNumber\" TEXT,\n    \"studentCount\" INTEGER NOT NULL DEFAULT 0,\n    \"maleStudents\" INTEGER NOT NULL DEFAULT 0,\n    \"femaleStudents\" INTEGER NOT NULL DEFAULT 0,\n    \"teacherCount\" INTEGER NOT NULL DEFAULT 0,\n    \"maleTeachers\" INTEGER NOT NULL DEFAULT 0,\n    \"femaleTeachers\" INTEGER NOT NULL DEFAULT 0,\n    \"classroomCount\" INTEGER NOT NULL DEFAULT 0,\n    \"hasLibrary\" BOOLEAN NOT NULL DEFAULT false,\n    \"hasLaboratory\" BOOLEAN NOT NULL DEFAULT false,\n    \"hasComputerLab\" BOOLEAN NOT NULL DEFAULT false,\n    \"hasFeedingProgram\" BOOLEAN NOT NULL DEFAULT false,\n    \"contactName\" TEXT NOT NULL,\n    \"contactPhone\" TEXT NOT NULL,\n    \"surveyorName\" TEXT,\n    \"surveyorId\" TEXT,\n    \"createdAt\" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,\n    \"updatedAt\" DATETIME NOT NULL\n)",
+   "createSql": "CREATE TABLE IF NOT EXISTS \"EducationCenter\" (\n    \"id\" TEXT NOT NULL PRIMARY KEY,\n    \"institutionName\" TEXT NOT NULL,\n    \"institutionType\" TEXT NOT NULL,\n    \"ownershipType\" TEXT NOT NULL,\n    \"subCity\" TEXT NOT NULL,\n    \"area\" TEXT NOT NULL,\n    \"specificAddress\" TEXT NOT NULL,\n    \"licenseNumber\" TEXT,\n    \"studentCount\" INTEGER NOT NULL DEFAULT 0,\n    \"maleStudents\" INTEGER NOT NULL DEFAULT 0,\n    \"femaleStudents\" INTEGER NOT NULL DEFAULT 0,\n    \"teacherCount\" INTEGER NOT NULL DEFAULT 0,\n    \"maleTeachers\" INTEGER NOT NULL DEFAULT 0,\n    \"femaleTeachers\" INTEGER NOT NULL DEFAULT 0,\n    \"classroomCount\" INTEGER NOT NULL DEFAULT 0,\n    \"hasLibrary\" BOOLEAN NOT NULL DEFAULT false,\n    \"hasLaboratory\" BOOLEAN NOT NULL DEFAULT false,\n    \"hasComputerLab\" BOOLEAN NOT NULL DEFAULT false,\n    \"hasFeedingProgram\" BOOLEAN NOT NULL DEFAULT false,\n    \"contactName\" TEXT NOT NULL,\n    \"contactPhone\" TEXT NOT NULL,\n    \"surveyorName\" TEXT,\n    \"surveyorId\" TEXT,\n    \"createdAt\" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,\n    \"updatedAt\" DATETIME NOT NULL\n, \"customAnswers\" JSONB)",
    "columns": [
     {
      "name": "id",
@@ -848,6 +902,13 @@
      "notnull": true,
      "dflt": null,
      "pk": false
+    },
+    {
+     "name": "customAnswers",
+     "type": "JSONB",
+     "notnull": false,
+     "dflt": null,
+     "pk": false
     }
    ]
   },
@@ -934,7 +995,7 @@
    ]
   },
   "GuestHouse": {
-   "createSql": "CREATE TABLE IF NOT EXISTS \"GuestHouse\" (\n    \"id\" TEXT NOT NULL PRIMARY KEY,\n    \"guestHouseName\" TEXT NOT NULL,\n    \"organizationName\" TEXT,\n    \"subCity\" TEXT NOT NULL,\n    \"area\" TEXT NOT NULL,\n    \"specificAddress\" TEXT NOT NULL,\n    \"numberOfRooms\" INTEGER NOT NULL,\n    \"licenseType\" TEXT NOT NULL,\n    \"licenseLevel\" TEXT NOT NULL,\n    \"licenseNumber\" TEXT,\n    \"serviceRating\" INTEGER NOT NULL,\n    \"contactPhone\" TEXT,\n    \"contactName\" TEXT,\n    \"ownerName\" TEXT,\n    \"hasRestaurant\" BOOLEAN NOT NULL DEFAULT false,\n    \"hasParking\" BOOLEAN NOT NULL DEFAULT false,\n    \"hasWiFi\" BOOLEAN NOT NULL DEFAULT false,\n    \"hasHotWater\" BOOLEAN NOT NULL DEFAULT false,\n    \"additionalServices\" TEXT,\n    \"surveyorName\" TEXT,\n    \"surveyorId\" TEXT,\n    \"createdAt\" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,\n    \"updatedAt\" DATETIME NOT NULL\n, \"contactName2\" TEXT, \"contactPhone2\" TEXT, \"signature\" TEXT)",
+   "createSql": "CREATE TABLE IF NOT EXISTS \"GuestHouse\" (\n    \"id\" TEXT NOT NULL PRIMARY KEY,\n    \"guestHouseName\" TEXT NOT NULL,\n    \"organizationName\" TEXT,\n    \"subCity\" TEXT NOT NULL,\n    \"area\" TEXT NOT NULL,\n    \"specificAddress\" TEXT NOT NULL,\n    \"numberOfRooms\" INTEGER NOT NULL,\n    \"licenseType\" TEXT NOT NULL,\n    \"licenseLevel\" TEXT NOT NULL,\n    \"licenseNumber\" TEXT,\n    \"serviceRating\" INTEGER NOT NULL,\n    \"contactPhone\" TEXT,\n    \"contactName\" TEXT,\n    \"ownerName\" TEXT,\n    \"hasRestaurant\" BOOLEAN NOT NULL DEFAULT false,\n    \"hasParking\" BOOLEAN NOT NULL DEFAULT false,\n    \"hasWiFi\" BOOLEAN NOT NULL DEFAULT false,\n    \"hasHotWater\" BOOLEAN NOT NULL DEFAULT false,\n    \"additionalServices\" TEXT,\n    \"surveyorName\" TEXT,\n    \"surveyorId\" TEXT,\n    \"createdAt\" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,\n    \"updatedAt\" DATETIME NOT NULL\n, \"contactName2\" TEXT, \"contactPhone2\" TEXT, \"signature\" TEXT, \"customAnswers\" JSONB)",
    "columns": [
     {
      "name": "id",
@@ -1117,11 +1178,18 @@
      "notnull": false,
      "dflt": null,
      "pk": false
+    },
+    {
+     "name": "customAnswers",
+     "type": "JSONB",
+     "notnull": false,
+     "dflt": null,
+     "pk": false
     }
    ]
   },
   "HealthCenter": {
-   "createSql": "CREATE TABLE IF NOT EXISTS \"HealthCenter\" (\n    \"id\" TEXT NOT NULL PRIMARY KEY,\n    \"facilityName\" TEXT NOT NULL,\n    \"facilityType\" TEXT NOT NULL,\n    \"ownershipType\" TEXT NOT NULL,\n    \"subCity\" TEXT NOT NULL,\n    \"area\" TEXT NOT NULL,\n    \"specificAddress\" TEXT NOT NULL,\n    \"licenseNumber\" TEXT,\n    \"staffCount\" INTEGER NOT NULL DEFAULT 0,\n    \"maleStaff\" INTEGER NOT NULL DEFAULT 0,\n    \"femaleStaff\" INTEGER NOT NULL DEFAULT 0,\n    \"bedCount\" INTEGER NOT NULL DEFAULT 0,\n    \"hasLaboratory\" BOOLEAN NOT NULL DEFAULT false,\n    \"hasPharmacy\" BOOLEAN NOT NULL DEFAULT false,\n    \"hasMaternity\" BOOLEAN NOT NULL DEFAULT false,\n    \"hasEmergency\" BOOLEAN NOT NULL DEFAULT false,\n    \"contactName\" TEXT NOT NULL,\n    \"contactPhone\" TEXT NOT NULL,\n    \"surveyorName\" TEXT,\n    \"surveyorId\" TEXT,\n    \"createdAt\" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,\n    \"updatedAt\" DATETIME NOT NULL\n)",
+   "createSql": "CREATE TABLE IF NOT EXISTS \"HealthCenter\" (\n    \"id\" TEXT NOT NULL PRIMARY KEY,\n    \"facilityName\" TEXT NOT NULL,\n    \"facilityType\" TEXT NOT NULL,\n    \"ownershipType\" TEXT NOT NULL,\n    \"subCity\" TEXT NOT NULL,\n    \"area\" TEXT NOT NULL,\n    \"specificAddress\" TEXT NOT NULL,\n    \"licenseNumber\" TEXT,\n    \"staffCount\" INTEGER NOT NULL DEFAULT 0,\n    \"maleStaff\" INTEGER NOT NULL DEFAULT 0,\n    \"femaleStaff\" INTEGER NOT NULL DEFAULT 0,\n    \"bedCount\" INTEGER NOT NULL DEFAULT 0,\n    \"hasLaboratory\" BOOLEAN NOT NULL DEFAULT false,\n    \"hasPharmacy\" BOOLEAN NOT NULL DEFAULT false,\n    \"hasMaternity\" BOOLEAN NOT NULL DEFAULT false,\n    \"hasEmergency\" BOOLEAN NOT NULL DEFAULT false,\n    \"contactName\" TEXT NOT NULL,\n    \"contactPhone\" TEXT NOT NULL,\n    \"surveyorName\" TEXT,\n    \"surveyorId\" TEXT,\n    \"createdAt\" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,\n    \"updatedAt\" DATETIME NOT NULL\n, \"customAnswers\" JSONB)",
    "columns": [
     {
      "name": "id",
@@ -1276,11 +1344,18 @@
      "notnull": true,
      "dflt": null,
      "pk": false
+    },
+    {
+     "name": "customAnswers",
+     "type": "JSONB",
+     "notnull": false,
+     "dflt": null,
+     "pk": false
     }
    ]
   },
   "Industry": {
-   "createSql": "CREATE TABLE IF NOT EXISTS \"Industry\" (\n    \"id\" TEXT NOT NULL PRIMARY KEY,\n    \"establishmentName\" TEXT NOT NULL,\n    \"sector\" TEXT NOT NULL,\n    \"subCity\" TEXT NOT NULL,\n    \"area\" TEXT NOT NULL,\n    \"specificAddress\" TEXT NOT NULL,\n    \"licenseNumber\" TEXT,\n    \"ownershipType\" TEXT NOT NULL,\n    \"hasEia\" BOOLEAN NOT NULL DEFAULT false,\n    \"hasEmp\" BOOLEAN NOT NULL DEFAULT false,\n    \"employeeCount\" INTEGER NOT NULL DEFAULT 0,\n    \"maleEmployees\" INTEGER NOT NULL DEFAULT 0,\n    \"femaleEmployees\" INTEGER NOT NULL DEFAULT 0,\n    \"startupCapital\" REAL,\n    \"contactName\" TEXT NOT NULL,\n    \"contactPhone\" TEXT NOT NULL,\n    \"surveyorName\" TEXT,\n    \"surveyorId\" TEXT,\n    \"createdAt\" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,\n    \"updatedAt\" DATETIME NOT NULL\n)",
+   "createSql": "CREATE TABLE IF NOT EXISTS \"Industry\" (\n    \"id\" TEXT NOT NULL PRIMARY KEY,\n    \"establishmentName\" TEXT NOT NULL,\n    \"sector\" TEXT NOT NULL,\n    \"subSector\" TEXT,\n    \"subCity\" TEXT NOT NULL,\n    \"area\" TEXT NOT NULL,\n    \"specificAddress\" TEXT NOT NULL,\n    \"licenseNumber\" TEXT,\n    \"ownershipType\" TEXT NOT NULL,\n    \"hasEia\" BOOLEAN NOT NULL DEFAULT false,\n    \"hasEmp\" BOOLEAN NOT NULL DEFAULT false,\n    \"hasEa\" BOOLEAN NOT NULL DEFAULT false,\n    \"eiaApprovalDate\" DATETIME,\n    \"empApprovalDate\" DATETIME,\n    \"eaApprovalDate\" DATETIME,\n    \"currentStatus\" TEXT NOT NULL DEFAULT 'ACTIVE',\n    \"employeeCount\" INTEGER NOT NULL DEFAULT 0,\n    \"maleEmployees\" INTEGER NOT NULL DEFAULT 0,\n    \"femaleEmployees\" INTEGER NOT NULL DEFAULT 0,\n    \"startupCapital\" REAL,\n    \"contactName\" TEXT NOT NULL,\n    \"contactPhone\" TEXT NOT NULL,\n    \"customAnswers\" JSONB,\n    \"surveyorName\" TEXT,\n    \"surveyorId\" TEXT,\n    \"createdAt\" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,\n    \"updatedAt\" DATETIME NOT NULL\n)",
    "columns": [
     {
      "name": "id",
@@ -1300,6 +1375,13 @@
      "name": "sector",
      "type": "TEXT",
      "notnull": true,
+     "dflt": null,
+     "pk": false
+    },
+    {
+     "name": "subSector",
+     "type": "TEXT",
+     "notnull": false,
      "dflt": null,
      "pk": false
     },
@@ -1353,6 +1435,41 @@
      "pk": false
     },
     {
+     "name": "hasEa",
+     "type": "BOOLEAN",
+     "notnull": true,
+     "dflt": "false",
+     "pk": false
+    },
+    {
+     "name": "eiaApprovalDate",
+     "type": "DATETIME",
+     "notnull": false,
+     "dflt": null,
+     "pk": false
+    },
+    {
+     "name": "empApprovalDate",
+     "type": "DATETIME",
+     "notnull": false,
+     "dflt": null,
+     "pk": false
+    },
+    {
+     "name": "eaApprovalDate",
+     "type": "DATETIME",
+     "notnull": false,
+     "dflt": null,
+     "pk": false
+    },
+    {
+     "name": "currentStatus",
+     "type": "TEXT",
+     "notnull": true,
+     "dflt": "'ACTIVE'",
+     "pk": false
+    },
+    {
      "name": "employeeCount",
      "type": "INTEGER",
      "notnull": true,
@@ -1391,6 +1508,13 @@
      "name": "contactPhone",
      "type": "TEXT",
      "notnull": true,
+     "dflt": null,
+     "pk": false
+    },
+    {
+     "name": "customAnswers",
+     "type": "JSONB",
+     "notnull": false,
      "dflt": null,
      "pk": false
     },
@@ -1511,6 +1635,348 @@
     }
    ]
   },
+  "IndustrySubCategory": {
+   "createSql": "CREATE TABLE IF NOT EXISTS \"IndustrySubCategory\" (\n    \"id\" TEXT NOT NULL PRIMARY KEY,\n    \"name\" TEXT NOT NULL,\n    \"categoryId\" TEXT NOT NULL,\n    \"sortOrder\" INTEGER NOT NULL DEFAULT 0,\n    \"createdAt\" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,\n    \"updatedAt\" DATETIME NOT NULL,\n    CONSTRAINT \"IndustrySubCategory_categoryId_fkey\" FOREIGN KEY (\"categoryId\") REFERENCES \"IndustryCategory\" (\"id\") ON DELETE CASCADE ON UPDATE CASCADE\n)",
+   "columns": [
+    {
+     "name": "id",
+     "type": "TEXT",
+     "notnull": true,
+     "dflt": null,
+     "pk": true
+    },
+    {
+     "name": "name",
+     "type": "TEXT",
+     "notnull": true,
+     "dflt": null,
+     "pk": false
+    },
+    {
+     "name": "categoryId",
+     "type": "TEXT",
+     "notnull": true,
+     "dflt": null,
+     "pk": false
+    },
+    {
+     "name": "sortOrder",
+     "type": "INTEGER",
+     "notnull": true,
+     "dflt": "0",
+     "pk": false
+    },
+    {
+     "name": "createdAt",
+     "type": "DATETIME",
+     "notnull": true,
+     "dflt": "CURRENT_TIMESTAMP",
+     "pk": false
+    },
+    {
+     "name": "updatedAt",
+     "type": "DATETIME",
+     "notnull": true,
+     "dflt": null,
+     "pk": false
+    }
+   ]
+  },
+  "Initiative": {
+   "createSql": "CREATE TABLE IF NOT EXISTS \"Initiative\" (\n    \"id\" TEXT NOT NULL PRIMARY KEY,\n    \"name\" TEXT NOT NULL,\n    \"description\" TEXT,\n    \"category\" TEXT NOT NULL,\n    \"departmentId\" TEXT NOT NULL,\n    \"subCity\" TEXT NOT NULL,\n    \"area\" TEXT,\n    \"status\" TEXT NOT NULL DEFAULT 'PROPOSED',\n    \"establishmentDate\" DATETIME,\n    \"expectedOperationalDate\" DATETIME,\n    \"operationalDate\" DATETIME,\n    \"location\" TEXT,\n    \"contactName\" TEXT,\n    \"contactPhone\" TEXT,\n    \"surveyorName\" TEXT,\n    \"surveyorId\" TEXT,\n    \"createdAt\" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,\n    \"updatedAt\" DATETIME NOT NULL,\n    CONSTRAINT \"Initiative_departmentId_fkey\" FOREIGN KEY (\"departmentId\") REFERENCES \"Department\" (\"id\") ON DELETE RESTRICT ON UPDATE CASCADE\n)",
+   "columns": [
+    {
+     "name": "id",
+     "type": "TEXT",
+     "notnull": true,
+     "dflt": null,
+     "pk": true
+    },
+    {
+     "name": "name",
+     "type": "TEXT",
+     "notnull": true,
+     "dflt": null,
+     "pk": false
+    },
+    {
+     "name": "description",
+     "type": "TEXT",
+     "notnull": false,
+     "dflt": null,
+     "pk": false
+    },
+    {
+     "name": "category",
+     "type": "TEXT",
+     "notnull": true,
+     "dflt": null,
+     "pk": false
+    },
+    {
+     "name": "departmentId",
+     "type": "TEXT",
+     "notnull": true,
+     "dflt": null,
+     "pk": false
+    },
+    {
+     "name": "subCity",
+     "type": "TEXT",
+     "notnull": true,
+     "dflt": null,
+     "pk": false
+    },
+    {
+     "name": "area",
+     "type": "TEXT",
+     "notnull": false,
+     "dflt": null,
+     "pk": false
+    },
+    {
+     "name": "status",
+     "type": "TEXT",
+     "notnull": true,
+     "dflt": "'PROPOSED'",
+     "pk": false
+    },
+    {
+     "name": "establishmentDate",
+     "type": "DATETIME",
+     "notnull": false,
+     "dflt": null,
+     "pk": false
+    },
+    {
+     "name": "expectedOperationalDate",
+     "type": "DATETIME",
+     "notnull": false,
+     "dflt": null,
+     "pk": false
+    },
+    {
+     "name": "operationalDate",
+     "type": "DATETIME",
+     "notnull": false,
+     "dflt": null,
+     "pk": false
+    },
+    {
+     "name": "location",
+     "type": "TEXT",
+     "notnull": false,
+     "dflt": null,
+     "pk": false
+    },
+    {
+     "name": "contactName",
+     "type": "TEXT",
+     "notnull": false,
+     "dflt": null,
+     "pk": false
+    },
+    {
+     "name": "contactPhone",
+     "type": "TEXT",
+     "notnull": false,
+     "dflt": null,
+     "pk": false
+    },
+    {
+     "name": "surveyorName",
+     "type": "TEXT",
+     "notnull": false,
+     "dflt": null,
+     "pk": false
+    },
+    {
+     "name": "surveyorId",
+     "type": "TEXT",
+     "notnull": false,
+     "dflt": null,
+     "pk": false
+    },
+    {
+     "name": "createdAt",
+     "type": "DATETIME",
+     "notnull": true,
+     "dflt": "CURRENT_TIMESTAMP",
+     "pk": false
+    },
+    {
+     "name": "updatedAt",
+     "type": "DATETIME",
+     "notnull": true,
+     "dflt": null,
+     "pk": false
+    }
+   ]
+  },
+  "InitiativeDailyReport": {
+   "createSql": "CREATE TABLE IF NOT EXISTS \"InitiativeDailyReport\" (\n    \"id\" TEXT NOT NULL PRIMARY KEY,\n    \"initiativeId\" TEXT NOT NULL,\n    \"targetId\" TEXT,\n    \"reportDate\" DATETIME NOT NULL,\n    \"activities\" TEXT NOT NULL,\n    \"achievedValue\" REAL,\n    \"challenges\" TEXT,\n    \"supportNeeded\" TEXT,\n    \"reportedById\" TEXT,\n    \"reportedByName\" TEXT,\n    \"createdAt\" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,\n    \"updatedAt\" DATETIME NOT NULL,\n    CONSTRAINT \"InitiativeDailyReport_initiativeId_fkey\" FOREIGN KEY (\"initiativeId\") REFERENCES \"Initiative\" (\"id\") ON DELETE CASCADE ON UPDATE CASCADE,\n    CONSTRAINT \"InitiativeDailyReport_targetId_fkey\" FOREIGN KEY (\"targetId\") REFERENCES \"InitiativeTarget\" (\"id\") ON DELETE SET NULL ON UPDATE CASCADE\n)",
+   "columns": [
+    {
+     "name": "id",
+     "type": "TEXT",
+     "notnull": true,
+     "dflt": null,
+     "pk": true
+    },
+    {
+     "name": "initiativeId",
+     "type": "TEXT",
+     "notnull": true,
+     "dflt": null,
+     "pk": false
+    },
+    {
+     "name": "targetId",
+     "type": "TEXT",
+     "notnull": false,
+     "dflt": null,
+     "pk": false
+    },
+    {
+     "name": "reportDate",
+     "type": "DATETIME",
+     "notnull": true,
+     "dflt": null,
+     "pk": false
+    },
+    {
+     "name": "activities",
+     "type": "TEXT",
+     "notnull": true,
+     "dflt": null,
+     "pk": false
+    },
+    {
+     "name": "achievedValue",
+     "type": "REAL",
+     "notnull": false,
+     "dflt": null,
+     "pk": false
+    },
+    {
+     "name": "challenges",
+     "type": "TEXT",
+     "notnull": false,
+     "dflt": null,
+     "pk": false
+    },
+    {
+     "name": "supportNeeded",
+     "type": "TEXT",
+     "notnull": false,
+     "dflt": null,
+     "pk": false
+    },
+    {
+     "name": "reportedById",
+     "type": "TEXT",
+     "notnull": false,
+     "dflt": null,
+     "pk": false
+    },
+    {
+     "name": "reportedByName",
+     "type": "TEXT",
+     "notnull": false,
+     "dflt": null,
+     "pk": false
+    },
+    {
+     "name": "createdAt",
+     "type": "DATETIME",
+     "notnull": true,
+     "dflt": "CURRENT_TIMESTAMP",
+     "pk": false
+    },
+    {
+     "name": "updatedAt",
+     "type": "DATETIME",
+     "notnull": true,
+     "dflt": null,
+     "pk": false
+    }
+   ]
+  },
+  "InitiativeTarget": {
+   "createSql": "CREATE TABLE IF NOT EXISTS \"InitiativeTarget\" (\n    \"id\" TEXT NOT NULL PRIMARY KEY,\n    \"initiativeId\" TEXT NOT NULL,\n    \"metric\" TEXT NOT NULL,\n    \"unit\" TEXT,\n    \"targetValue\" REAL NOT NULL,\n    \"periodType\" TEXT NOT NULL DEFAULT 'total',\n    \"dueDate\" DATETIME,\n    \"status\" TEXT NOT NULL DEFAULT 'ACTIVE',\n    \"createdAt\" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,\n    \"updatedAt\" DATETIME NOT NULL,\n    CONSTRAINT \"InitiativeTarget_initiativeId_fkey\" FOREIGN KEY (\"initiativeId\") REFERENCES \"Initiative\" (\"id\") ON DELETE CASCADE ON UPDATE CASCADE\n)",
+   "columns": [
+    {
+     "name": "id",
+     "type": "TEXT",
+     "notnull": true,
+     "dflt": null,
+     "pk": true
+    },
+    {
+     "name": "initiativeId",
+     "type": "TEXT",
+     "notnull": true,
+     "dflt": null,
+     "pk": false
+    },
+    {
+     "name": "metric",
+     "type": "TEXT",
+     "notnull": true,
+     "dflt": null,
+     "pk": false
+    },
+    {
+     "name": "unit",
+     "type": "TEXT",
+     "notnull": false,
+     "dflt": null,
+     "pk": false
+    },
+    {
+     "name": "targetValue",
+     "type": "REAL",
+     "notnull": true,
+     "dflt": null,
+     "pk": false
+    },
+    {
+     "name": "periodType",
+     "type": "TEXT",
+     "notnull": true,
+     "dflt": "'total'",
+     "pk": false
+    },
+    {
+     "name": "dueDate",
+     "type": "DATETIME",
+     "notnull": false,
+     "dflt": null,
+     "pk": false
+    },
+    {
+     "name": "status",
+     "type": "TEXT",
+     "notnull": true,
+     "dflt": "'ACTIVE'",
+     "pk": false
+    },
+    {
+     "name": "createdAt",
+     "type": "DATETIME",
+     "notnull": true,
+     "dflt": "CURRENT_TIMESTAMP",
+     "pk": false
+    },
+    {
+     "name": "updatedAt",
+     "type": "DATETIME",
+     "notnull": true,
+     "dflt": null,
+     "pk": false
+    }
+   ]
+  },
   "Meeting": {
    "createSql": "CREATE TABLE IF NOT EXISTS \"Meeting\" (\n    \"id\" TEXT NOT NULL PRIMARY KEY,\n    \"title\" TEXT NOT NULL,\n    \"date\" DATETIME NOT NULL,\n    \"status\" TEXT NOT NULL DEFAULT 'ACTIVE',\n    \"createdAt\" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,\n    \"updatedAt\" DATETIME NOT NULL\n)",
    "columns": [
@@ -1559,7 +2025,7 @@
    ]
   },
   "SmallEnterprise": {
-   "createSql": "CREATE TABLE IF NOT EXISTS \"SmallEnterprise\" (\n    \"id\" TEXT NOT NULL PRIMARY KEY,\n    \"enterpriseName\" TEXT NOT NULL,\n    \"enterpriseType\" TEXT NOT NULL,\n    \"ownershipType\" TEXT NOT NULL,\n    \"subCity\" TEXT NOT NULL,\n    \"area\" TEXT NOT NULL,\n    \"specificAddress\" TEXT NOT NULL,\n    \"licenseNumber\" TEXT,\n    \"employeeCount\" INTEGER NOT NULL DEFAULT 0,\n    \"maleEmployees\" INTEGER NOT NULL DEFAULT 0,\n    \"femaleEmployees\" INTEGER NOT NULL DEFAULT 0,\n    \"startupCapital\" REAL,\n    \"hasPremises\" BOOLEAN NOT NULL DEFAULT false,\n    \"hasTraining\" BOOLEAN NOT NULL DEFAULT false,\n    \"contactName\" TEXT NOT NULL,\n    \"contactPhone\" TEXT NOT NULL,\n    \"surveyorName\" TEXT,\n    \"surveyorId\" TEXT,\n    \"createdAt\" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,\n    \"updatedAt\" DATETIME NOT NULL\n)",
+   "createSql": "CREATE TABLE IF NOT EXISTS \"SmallEnterprise\" (\n    \"id\" TEXT NOT NULL PRIMARY KEY,\n    \"enterpriseName\" TEXT NOT NULL,\n    \"enterpriseType\" TEXT NOT NULL,\n    \"ownershipType\" TEXT NOT NULL,\n    \"subCity\" TEXT NOT NULL,\n    \"area\" TEXT NOT NULL,\n    \"specificAddress\" TEXT NOT NULL,\n    \"licenseNumber\" TEXT,\n    \"employeeCount\" INTEGER NOT NULL DEFAULT 0,\n    \"maleEmployees\" INTEGER NOT NULL DEFAULT 0,\n    \"femaleEmployees\" INTEGER NOT NULL DEFAULT 0,\n    \"startupCapital\" REAL,\n    \"hasPremises\" BOOLEAN NOT NULL DEFAULT false,\n    \"hasTraining\" BOOLEAN NOT NULL DEFAULT false,\n    \"status\" TEXT NOT NULL DEFAULT 'REGISTERED',\n    \"statusUpdatedAt\" DATETIME,\n    \"statusNote\" TEXT,\n    \"contactName\" TEXT NOT NULL,\n    \"contactPhone\" TEXT NOT NULL,\n    \"surveyorName\" TEXT,\n    \"surveyorId\" TEXT,\n    \"customAnswers\" JSONB,\n    \"createdAt\" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,\n    \"updatedAt\" DATETIME NOT NULL\n)",
    "columns": [
     {
      "name": "id",
@@ -1660,6 +2126,27 @@
      "pk": false
     },
     {
+     "name": "status",
+     "type": "TEXT",
+     "notnull": true,
+     "dflt": "'REGISTERED'",
+     "pk": false
+    },
+    {
+     "name": "statusUpdatedAt",
+     "type": "DATETIME",
+     "notnull": false,
+     "dflt": null,
+     "pk": false
+    },
+    {
+     "name": "statusNote",
+     "type": "TEXT",
+     "notnull": false,
+     "dflt": null,
+     "pk": false
+    },
+    {
      "name": "contactName",
      "type": "TEXT",
      "notnull": true,
@@ -1682,6 +2169,109 @@
     },
     {
      "name": "surveyorId",
+     "type": "TEXT",
+     "notnull": false,
+     "dflt": null,
+     "pk": false
+    },
+    {
+     "name": "customAnswers",
+     "type": "JSONB",
+     "notnull": false,
+     "dflt": null,
+     "pk": false
+    },
+    {
+     "name": "createdAt",
+     "type": "DATETIME",
+     "notnull": true,
+     "dflt": "CURRENT_TIMESTAMP",
+     "pk": false
+    },
+    {
+     "name": "updatedAt",
+     "type": "DATETIME",
+     "notnull": true,
+     "dflt": null,
+     "pk": false
+    }
+   ]
+  },
+  "SmeTarget": {
+   "createSql": "CREATE TABLE IF NOT EXISTS \"SmeTarget\" (\n    \"id\" TEXT NOT NULL PRIMARY KEY,\n    \"level\" TEXT NOT NULL,\n    \"subCity\" TEXT NOT NULL DEFAULT '',\n    \"area\" TEXT NOT NULL DEFAULT '',\n    \"periodType\" TEXT NOT NULL,\n    \"periodStart\" DATETIME NOT NULL,\n    \"periodEnd\" DATETIME NOT NULL,\n    \"targetValue\" INTEGER NOT NULL,\n    \"note\" TEXT,\n    \"status\" TEXT NOT NULL DEFAULT 'ACTIVE',\n    \"createdByName\" TEXT,\n    \"createdAt\" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,\n    \"updatedAt\" DATETIME NOT NULL\n)",
+   "columns": [
+    {
+     "name": "id",
+     "type": "TEXT",
+     "notnull": true,
+     "dflt": null,
+     "pk": true
+    },
+    {
+     "name": "level",
+     "type": "TEXT",
+     "notnull": true,
+     "dflt": null,
+     "pk": false
+    },
+    {
+     "name": "subCity",
+     "type": "TEXT",
+     "notnull": true,
+     "dflt": "''",
+     "pk": false
+    },
+    {
+     "name": "area",
+     "type": "TEXT",
+     "notnull": true,
+     "dflt": "''",
+     "pk": false
+    },
+    {
+     "name": "periodType",
+     "type": "TEXT",
+     "notnull": true,
+     "dflt": null,
+     "pk": false
+    },
+    {
+     "name": "periodStart",
+     "type": "DATETIME",
+     "notnull": true,
+     "dflt": null,
+     "pk": false
+    },
+    {
+     "name": "periodEnd",
+     "type": "DATETIME",
+     "notnull": true,
+     "dflt": null,
+     "pk": false
+    },
+    {
+     "name": "targetValue",
+     "type": "INTEGER",
+     "notnull": true,
+     "dflt": null,
+     "pk": false
+    },
+    {
+     "name": "note",
+     "type": "TEXT",
+     "notnull": false,
+     "dflt": null,
+     "pk": false
+    },
+    {
+     "name": "status",
+     "type": "TEXT",
+     "notnull": true,
+     "dflt": "'ACTIVE'",
+     "pk": false
+    },
+    {
+     "name": "createdByName",
      "type": "TEXT",
      "notnull": false,
      "dflt": null,
@@ -1777,7 +2367,7 @@
    ]
   },
   "User": {
-   "createSql": "CREATE TABLE IF NOT EXISTS \"User\" (\n    \"id\" TEXT NOT NULL PRIMARY KEY,\n    \"username\" TEXT NOT NULL,\n    \"password\" TEXT NOT NULL,\n    \"name\" TEXT NOT NULL,\n    \"role\" TEXT NOT NULL DEFAULT 'COLLECTOR',\n    \"createdAt\" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,\n    \"updatedAt\" DATETIME NOT NULL\n, \"assignedArea\" TEXT, \"assignedSubCity\" TEXT)",
+   "createSql": "CREATE TABLE IF NOT EXISTS \"User\" (\n    \"id\" TEXT NOT NULL PRIMARY KEY,\n    \"username\" TEXT NOT NULL,\n    \"password\" TEXT NOT NULL,\n    \"name\" TEXT NOT NULL,\n    \"role\" TEXT NOT NULL DEFAULT 'COLLECTOR',\n    \"createdAt\" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,\n    \"updatedAt\" DATETIME NOT NULL\n, \"assignedArea\" TEXT, \"assignedSubCity\" TEXT, \"allowedTabs\" TEXT)",
    "columns": [
     {
      "name": "id",
@@ -1841,6 +2431,13 @@
      "notnull": false,
      "dflt": null,
      "pk": false
+    },
+    {
+     "name": "allowedTabs",
+     "type": "TEXT",
+     "notnull": false,
+     "dflt": null,
+     "pk": false
     }
    ]
   }
@@ -1848,10 +2445,18 @@
  "indexes": [
   "CREATE UNIQUE INDEX IF NOT EXISTS \"Attendance_meetingId_guestHouseId_key\" ON \"Attendance\"(\"meetingId\", \"guestHouseId\")",
   "CREATE UNIQUE INDEX IF NOT EXISTS \"CollectorAssignment_collectorId_meetingId_subCity_area_key\" ON \"CollectorAssignment\"(\"collectorId\", \"meetingId\", \"subCity\", \"area\")",
+  "CREATE UNIQUE INDEX IF NOT EXISTS \"Department_name_key\" ON \"Department\"(\"name\")",
   "CREATE UNIQUE INDEX IF NOT EXISTS \"DonationCampaignAssignment_campaignId_departmentId_key\" ON \"DonationCampaignAssignment\"(\"campaignId\", \"departmentId\")",
   "CREATE INDEX IF NOT EXISTS \"DonationEntry_campaignId_departmentId_reportDate_idx\" ON \"DonationEntry\"(\"campaignId\", \"departmentId\", \"reportDate\")",
   "CREATE UNIQUE INDEX IF NOT EXISTS \"IndustryAttendance_meetingId_industryId_key\" ON \"IndustryAttendance\"(\"meetingId\", \"industryId\")",
   "CREATE UNIQUE INDEX IF NOT EXISTS \"IndustryCategory_name_key\" ON \"IndustryCategory\"(\"name\")",
+  "CREATE INDEX IF NOT EXISTS \"IndustrySubCategory_categoryId_idx\" ON \"IndustrySubCategory\"(\"categoryId\")",
+  "CREATE UNIQUE INDEX IF NOT EXISTS \"IndustrySubCategory_categoryId_name_key\" ON \"IndustrySubCategory\"(\"categoryId\", \"name\")",
+  "CREATE UNIQUE INDEX IF NOT EXISTS \"InitiativeDailyReport_initiativeId_reportDate_key\" ON \"InitiativeDailyReport\"(\"initiativeId\", \"reportDate\")",
+  "CREATE INDEX IF NOT EXISTS \"SmallEnterprise_status_idx\" ON \"SmallEnterprise\"(\"status\")",
+  "CREATE INDEX IF NOT EXISTS \"SmallEnterprise_subCity_area_idx\" ON \"SmallEnterprise\"(\"subCity\", \"area\")",
+  "CREATE UNIQUE INDEX IF NOT EXISTS \"SmeTarget_level_subCity_area_periodType_periodStart_key\" ON \"SmeTarget\"(\"level\", \"subCity\", \"area\", \"periodType\", \"periodStart\")",
+  "CREATE INDEX IF NOT EXISTS \"SmeTarget_level_subCity_area_status_idx\" ON \"SmeTarget\"(\"level\", \"subCity\", \"area\", \"status\")",
   "CREATE UNIQUE INDEX IF NOT EXISTS \"SubCityArea_subCityId_name_key\" ON \"SubCityArea\"(\"subCityId\", \"name\")",
   "CREATE UNIQUE INDEX IF NOT EXISTS \"SubCity_name_key\" ON \"SubCity\"(\"name\")",
   "CREATE UNIQUE INDEX IF NOT EXISTS \"User_username_key\" ON \"User\"(\"username\")"

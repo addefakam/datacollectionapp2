@@ -9,6 +9,9 @@ import {
   Trash2,
   Loader2,
   X,
+  ChevronDown,
+  ChevronRight,
+  CornerDownRight,
   MapPinned,
   BarChart3,
   ClipboardList,
@@ -384,11 +387,25 @@ function CategoriesSection() {
   const { toast } = useToast();
   const [newName, setNewName] = useState('');
   const [adding, setAdding] = useState(false);
-  const [editTarget, setEditTarget] = useState<{ id: string; name: string } | null>(null);
+  const [editTarget, setEditTarget] = useState<{
+    kind: 'sector' | 'sub';
+    id: string;
+    name: string;
+  } | null>(null);
   const [editName, setEditName] = useState('');
   const [savingEdit, setSavingEdit] = useState(false);
-  const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{
+    kind: 'sector' | 'sub';
+    id: string;
+    name: string;
+    subCount?: number;
+  } | null>(null);
   const [deleting, setDeleting] = useState(false);
+  // Sub-sector management ("Sub-Goossota Indastrii") — one expanded sector
+  // at a time, with an inline add input and per-sub edit/delete actions.
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [subNewName, setSubNewName] = useState('');
+  const [addingSub, setAddingSub] = useState(false);
 
   const add = async () => {
     if (!newName.trim()) {
@@ -417,6 +434,33 @@ function CategoriesSection() {
     }
   };
 
+  const addSub = async (categoryId: string) => {
+    if (!subNewName.trim()) {
+      toast({ title: 'Name is required / Maqaa barbaachisa', variant: 'destructive' });
+      return;
+    }
+    setAddingSub(true);
+    try {
+      const res = await fetch('/api/industry-subcategories', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ categoryId, name: subNewName.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to add');
+      toast({ title: 'Sub-sector added / Goossa xiqqaa dabalame' });
+      setSubNewName('');
+      await reload();
+    } catch (err) {
+      toast({
+        title: err instanceof Error ? err.message : 'Failed to add',
+        variant: 'destructive',
+      });
+    } finally {
+      setAddingSub(false);
+    }
+  };
+
   const saveEdit = async () => {
     if (!editTarget) return;
     if (!editName.trim()) {
@@ -425,14 +469,24 @@ function CategoriesSection() {
     }
     setSavingEdit(true);
     try {
-      const res = await fetch(`/api/industry-categories/${editTarget.id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: editName.trim() }),
-      });
+      const res = await fetch(
+        editTarget.kind === 'sector'
+          ? `/api/industry-categories/${editTarget.id}`
+          : `/api/industry-subcategories/${editTarget.id}`,
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: editName.trim() }),
+        }
+      );
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to save');
-      toast({ title: 'Sector updated / Fooyyee\'eera' });
+      toast({
+        title:
+          editTarget.kind === 'sector'
+            ? 'Sector updated / Fooyyee\'eera'
+            : 'Sub-sector updated / Fooyyee\'eera',
+      });
       setEditTarget(null);
       await reload();
     } catch (err) {
@@ -449,14 +503,23 @@ function CategoriesSection() {
     if (!deleteTarget) return;
     setDeleting(true);
     try {
-      const res = await fetch(`/api/industry-categories/${deleteTarget.id}`, { method: 'DELETE' });
+      const res = await fetch(
+        deleteTarget.kind === 'sector'
+          ? `/api/industry-categories/${deleteTarget.id}`
+          : `/api/industry-subcategories/${deleteTarget.id}`,
+        { method: 'DELETE' }
+      );
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to delete');
       toast({
         title:
           data.industriesAffected > 0
-            ? `Deleted. ${data.industriesAffected} existing record(s) still keep this sector.`
-            : 'Sector deleted / Balleessera',
+            ? `Deleted. ${data.industriesAffected} existing record(s) still keep this ${
+                deleteTarget.kind === 'sector' ? 'sector' : 'sub-sector'
+              }.`
+            : deleteTarget.kind === 'sector'
+              ? 'Sector deleted / Balleessera'
+              : 'Sub-sector deleted / Balleessera',
       });
       setDeleteTarget(null);
       await reload();
@@ -478,7 +541,9 @@ function CategoriesSection() {
           Industry Sectors / Goossota Indastrii
         </CardTitle>
         <CardDescription>
-          Sectors offered in the Industry Survey form and data filters.
+          Sectors offered in the Industry Survey form and data filters. Expand a
+          sector to manage its sub-sectors (Sub-Goossota Indastrii) — they appear
+          in the survey right after picking that sector.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -500,38 +565,129 @@ function CategoriesSection() {
         {loading ? (
           <p className="py-4 text-center text-sm text-muted-foreground">Loading...</p>
         ) : (
-          <div className="grid gap-2 sm:grid-cols-2">
-            {categories.map((cat) => (
-              <div
-                key={cat.id}
-                className="flex items-center justify-between gap-2 rounded-lg border p-2.5"
-              >
-                <p className="min-w-0 truncate text-sm">{cat.name}</p>
-                <div className="flex shrink-0 gap-1">
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="h-8 w-8"
-                    onClick={() => {
-                      setEditTarget({ id: cat.id, name: cat.name });
-                      setEditName(cat.name);
-                    }}
-                    title="Edit"
-                  >
-                    <Pencil className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="h-8 w-8 text-red-600 hover:bg-red-50 hover:text-red-700"
-                    onClick={() => setDeleteTarget({ id: cat.id, name: cat.name })}
-                    title="Delete"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
+          <div className="space-y-2">
+            {categories.map((cat) => {
+              const subs = cat.subCategories ?? [];
+              const open = expandedId === cat.id;
+              return (
+                <div key={cat.id} className="rounded-lg border">
+                  <div className="flex items-center gap-1 p-2">
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="h-8 w-8 shrink-0"
+                      onClick={() => {
+                        setExpandedId(open ? null : cat.id);
+                        setSubNewName('');
+                      }}
+                      title={open ? 'Hide sub-sectors' : 'Manage sub-sectors'}
+                    >
+                      {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+                    </Button>
+                    <p className="min-w-0 flex-1 truncate text-sm">{cat.name}</p>
+                    {subs.length > 0 && (
+                      <Badge
+                        variant="secondary"
+                        className="shrink-0 bg-teal-50 text-[10px] font-normal text-teal-700"
+                      >
+                        {subs.length} sub
+                      </Badge>
+                    )}
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="h-8 w-8 shrink-0"
+                      onClick={() => {
+                        setEditTarget({ kind: 'sector', id: cat.id, name: cat.name });
+                        setEditName(cat.name);
+                      }}
+                      title="Edit"
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="h-8 w-8 shrink-0 text-red-600 hover:bg-red-50 hover:text-red-700"
+                      onClick={() =>
+                        setDeleteTarget({ kind: 'sector', id: cat.id, name: cat.name, subCount: subs.length })
+                      }
+                      title="Delete"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                  {open && (
+                    <div className="space-y-2 border-t bg-muted/30 p-2.5">
+                      <div className="flex gap-1.5">
+                        <Input
+                          value={subNewName}
+                          onChange={(e) => setSubNewName(e.target.value)}
+                          onKeyDown={(e) => e.key === 'Enter' && addSub(cat.id)}
+                          placeholder="New sub-sector / Goossa xiqqaa haaraa"
+                          className="h-8 text-xs sm:text-sm"
+                        />
+                        <Button
+                          size="sm"
+                          className="h-8 shrink-0"
+                          onClick={() => addSub(cat.id)}
+                          disabled={addingSub}
+                        >
+                          {addingSub ? (
+                            <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Plus className="mr-1 h-3.5 w-3.5" />
+                          )}
+                          Add
+                        </Button>
+                      </div>
+                      {subs.length === 0 ? (
+                        <p className="text-xs text-muted-foreground">
+                          No sub-sectors yet — added ones appear in the survey under this sector.
+                        </p>
+                      ) : (
+                        <div className="space-y-1">
+                          {subs.map((s) => (
+                            <div
+                              key={s.id}
+                              className="flex items-center justify-between gap-2 rounded-md border bg-white px-2 py-1.5"
+                            >
+                              <span className="flex min-w-0 items-center gap-1.5 text-xs sm:text-sm">
+                                <CornerDownRight className="h-3 w-3 shrink-0 text-teal-500" />
+                                <span className="truncate">{s.name}</span>
+                              </span>
+                              <span className="flex shrink-0 gap-0.5">
+                                <Button
+                                  size="icon"
+                                  variant="ghost"
+                                  className="h-7 w-7"
+                                  onClick={() => {
+                                    setEditTarget({ kind: 'sub', id: s.id, name: s.name });
+                                    setEditName(s.name);
+                                  }}
+                                  title="Edit"
+                                >
+                                  <Pencil className="h-3.5 w-3.5" />
+                                </Button>
+                                <Button
+                                  size="icon"
+                                  variant="ghost"
+                                  className="h-7 w-7 text-red-600 hover:bg-red-50 hover:text-red-700"
+                                  onClick={() => setDeleteTarget({ kind: 'sub', id: s.id, name: s.name })}
+                                  title="Delete"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </Button>
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </CardContent>
@@ -540,7 +696,11 @@ function CategoriesSection() {
       <Dialog open={!!editTarget} onOpenChange={(open) => !open && setEditTarget(null)}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle>Edit Sector / Goossa Sirreessuu</DialogTitle>
+            <DialogTitle>
+              {editTarget?.kind === 'sub'
+                ? 'Edit Sub-Sector / Goossa Xiqqaa Sirreessuu'
+                : 'Edit Sector / Goossa Sirreessuu'}
+            </DialogTitle>
           </DialogHeader>
           <Input value={editName} onChange={(e) => setEditName(e.target.value)} />
           <DialogFooter>
@@ -559,10 +719,18 @@ function CategoriesSection() {
       <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete sector?</AlertDialogTitle>
+            <AlertDialogTitle>
+              {deleteTarget?.kind === 'sub' ? 'Delete sub-sector?' : 'Delete sector?'}
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              {deleteTarget?.name} will be removed from the selection lists. Existing survey
-              records are not changed.
+              {deleteTarget?.kind === 'sub'
+                ? `${deleteTarget?.name} will be removed from the selection lists. Existing survey
+                records are not changed.`
+                : `${deleteTarget?.name}${
+                    deleteTarget?.subCount
+                      ? ` and its ${deleteTarget.subCount} sub-sector(s) will also be removed`
+                      : ''
+                  } from the selection lists. Existing survey records are not changed.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

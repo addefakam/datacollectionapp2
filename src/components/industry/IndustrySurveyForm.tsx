@@ -87,7 +87,7 @@ export default function IndustrySurveyForm({
   onOfflineSave,
 }: IndustrySurveyFormProps) {
   const { toast } = useToast();
-  const { subCities, sectors, areasFor } = useSettings();
+  const { subCities, sectors, areasFor, subSectorsFor } = useSettings();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [currentStep, setCurrentStep] = useState(1);
   const [selectedSubCity, setSelectedSubCity] = useState('');
@@ -128,6 +128,7 @@ export default function IndustrySurveyForm({
   const emptyForm = {
     establishmentName: '',
     sector: '',
+    subSector: '',
     subCity: '',
     area: '',
     specificAddress: '',
@@ -164,6 +165,15 @@ export default function IndustrySurveyForm({
   const handleSelectChange = (name: string, value: string) => {
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
+
+  /** Sector change resets its dependent sub-sector (mirrors subCity → woreda). */
+  const handleSectorChange = (value: string) => {
+    setFormData((prev) => ({ ...prev, sector: value, subSector: '' }));
+  };
+
+  /** The chosen sector defines sub-sectors → the select shows and is required. */
+  const subSectorChoices = subSectorsFor(formData.sector);
+  const subSectorShown = shown('subSector') && subSectorChoices.length > 0;
 
   /**
    * Sex breakdown inputs: when both male and female are filled and the total
@@ -223,6 +233,10 @@ export default function IndustrySurveyForm({
         const missing = missingRequired(['establishmentName', 'sector', 'subCity', 'area', 'specificAddress']);
         if (missing) {
           toast({ title: 'Field Missing / Qabiyyee Hin Jiru', description: `Required: ${missing} / Barbaachisaadha`, variant: 'destructive' });
+          return false;
+        }
+        if (subSectorShown && !formData.subSector) {
+          toast({ title: 'Field Missing / Qabiyyee Hin Jiru', description: `Required: ${label('subSector').en} / Barbaachisaadha`, variant: 'destructive' });
           return false;
         }
         return checkCustom(1);
@@ -336,6 +350,7 @@ export default function IndustrySurveyForm({
   const reviewItems = [
     shown('establishmentName') && { label: label('establishmentName').en, value: formData.establishmentName },
     shown('sector') && { label: label('sector').en, value: formData.sector },
+    subSectorShown && { label: label('subSector').en, value: formData.subSector },
     shown('subCity') && { label: label('subCity').en, value: formData.subCity },
     shown('area') && { label: label('area').en, value: formData.area },
     shown('specificAddress') && { label: label('specificAddress').en, value: formData.specificAddress },
@@ -413,11 +428,20 @@ export default function IndustrySurveyForm({
                 </div>
                 <div className="space-y-1.5 sm:space-y-2">
                   <FieldLabel id="sector" en={label('sector').en} or={label('sector').or} required={req('sector')} />
-                  <Select value={formData.sector} onValueChange={(v) => handleSelectChange('sector', v)}>
+                  <Select value={formData.sector} onValueChange={handleSectorChange}>
                     <SelectTrigger id="sector" className="text-sm sm:text-base"><SelectValue placeholder="Select / Filadhu" /></SelectTrigger>
                     <SelectContent className="max-h-64">{sectors.map((s) => (<SelectItem key={s} value={s}>{s}</SelectItem>))}</SelectContent>
                   </Select>
                 </div>
+                {subSectorShown && (
+                  <div className="space-y-1.5 sm:space-y-2">
+                    <FieldLabel id="subSector" en={label('subSector').en} or={label('subSector').or} required />
+                    <Select value={formData.subSector} onValueChange={(v) => handleSelectChange('subSector', v)}>
+                      <SelectTrigger id="subSector" className="text-sm sm:text-base"><SelectValue placeholder="Select / Filadhu" /></SelectTrigger>
+                      <SelectContent className="max-h-64">{subSectorChoices.map((s) => (<SelectItem key={s} value={s}>{s}</SelectItem>))}</SelectContent>
+                    </Select>
+                  </div>
+                )}
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
                   <div className="space-y-1.5 sm:space-y-2">
                     <FieldLabel id="subCity" en={label('subCity').en} or={label('subCity').or} required={req('subCity')} />

@@ -99,6 +99,32 @@ export async function POST(request: NextRequest) {
     }
     const status = currentStatus === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE';
 
+    // Sub-sector integrity ("Sub-Industry Sectors / Sub-Goossota Indastrii"):
+    // mirror the form rule — when the questionnaire shows the question and the
+    // chosen sector defines sub-sectors, one must be picked; a given value
+    // must belong to the sector.
+    const subSectorName = typeof body.subSector === 'string' ? body.subSector.trim() : '';
+    const subSectorShown =
+      surveyFields.find((f) => f.key === 'subSector')?.enabled !== false;
+    if (subSectorShown || subSectorName) {
+      const parent = await db.industryCategory.findUnique({
+        where: { name: sector },
+        include: { subCategories: true },
+      });
+      if (subSectorShown && !subSectorName && (parent?.subCategories.length ?? 0) > 0) {
+        return NextResponse.json(
+          { error: 'Sub-Sector is required when the sector has sub-sectors' },
+          { status: 400 }
+        );
+      }
+      if (subSectorName && !parent?.subCategories.some((s) => s.name === subSectorName)) {
+        return NextResponse.json(
+          { error: `Sub-sector "${subSectorName}" does not belong to sector "${sector}"` },
+          { status: 400 }
+        );
+      }
+    }
+
     // Validate Ethiopian phone number
     const phoneClean = String(contactPhone).replace(/[\s-]/g, '');
     const ethPhoneRegex = /^(\+251|251|0)?(9|7)\d{8}$/;
@@ -128,6 +154,7 @@ export async function POST(request: NextRequest) {
       data: {
         establishmentName,
         sector,
+        subSector: subSectorName || null,
         subCity,
         area,
         specificAddress: specificAddress || '',
@@ -169,6 +196,7 @@ export async function GET(request: NextRequest) {
     const subCity = searchParams.get('subCity');
     const area = searchParams.get('area');
     const sector = searchParams.get('sector');
+    const subSector = searchParams.get('subSector');
     const ownershipType = searchParams.get('ownershipType');
     const surveyorName = searchParams.get('surveyorName');
     const search = searchParams.get('search');
@@ -182,6 +210,7 @@ export async function GET(request: NextRequest) {
     if (subCity) where.subCity = subCity;
     if (area) where.area = area;
     if (sector) where.sector = sector;
+    if (subSector) where.subSector = subSector;
     // Click-through filters for the chart's Ownership / Surveyor dimensions
     if (ownershipType) where.ownershipType = ownershipType;
     if (surveyorName) where.surveyorName = surveyorName;
