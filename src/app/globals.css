@@ -164,6 +164,17 @@
   );
 }
 
+/* Deep emerald hero surface — dark gradient designed for white text.
+   Contrast on lightest end (#005c4a): white 8.0:1, teal-50 7.7:1,
+   teal-100 @90% 6.1:1 — passes WCAG AA for all text sizes. */
+.surface-hero {
+  background-image: linear-gradient(
+    100deg,
+    oklch(0.42 0.09 175) 0%,
+    oklch(0.34 0.07 195) 100%
+  );
+}
+
 /* Sidebar nav separators — fading emerald hairline between the top-level tabs */
 .sidebar-nav > [data-slot='accordion-item'] {
   position: relative;
