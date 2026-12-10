@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="emerald">#059669</color>
+    <color name="emerald_dark">#047857</color>
+    <color name="ink">#064E3B</color>
+    <color name="text_gray">#475569</color>
+    <color name="bg">#FFFFFF</color>
+    <color name="stroke">#CBD5E1</color>
+    <!-- Adaptive icon background: matches the source icon's own backdrop -->
+    <color name="ic_launcher_bg">#FFFFFF</color>
+</resources>

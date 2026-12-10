@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Launcher name shown under the app icon (matches the web branding:
+         "Qorannoo Dhibayyuu / Dhibayyuu Sub-City Data Collection"). -->
+    <string name="app_name">Dhibayyuu Sub-City</string>
+    <string name="app_tagline">Qorannoo Dhibayyuu · Data Collection</string>
+
+    <string name="server_title">Server address</string>
+    <string name="server_hint">e.g. 192.168.1.10:3000 or myserver.com</string>
+    <string name="server_save">Save &amp; Continue</string>
+    <string name="server_tip">Use the same address you open in Chrome to reach the data collection app. The address is saved on this device and can be changed later from the error screen.</string>
+    <string name="server_invalid">Please enter a valid server address (host or URL)</string>
+
+    <string name="loading_text">Opening Dhibayyuu…</string>
+    <string name="error_title">Can\'t reach the server</string>
+    <string name="error_retry">Try again</string>
+    <string name="error_change">Change server address</string>
+
+    <string name="ssl_title">Security warning</string>
+    <string name="ssl_msg">The server\'s certificate cannot be verified. This is common on local servers. Continue anyway?</string>
+    <string name="ssl_proceed">Continue</string>
+</resources>

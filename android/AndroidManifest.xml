@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Dhibayyuu Sub-City — Android shell (WebView app).
+
+  Packages the Next.js data-collection web app into a real Android APK so
+  HarmonyOS 4.x phones that cannot launch the PWA correctly (icon-only
+  splash, ArkWeb standalone bug) still get a first-class installed app
+  with the proper launcher name, icon and splash screen.
+
+  The WebView loads the same server the user already opens in Chrome;
+  the address is entered once on first launch and stored on the device.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.bishoftu.dhibayyuu">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <application
+        android:label="@string/app_name"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:theme="@style/AppTheme"
+        android:usesCleartextTraffic="true"
+        android:allowBackup="true"
+        android:supportsRtl="true">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:configChanges="orientation|screenSize|keyboardHidden|keyboard|uiMode|screenLayout|smallestScreenSize"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
