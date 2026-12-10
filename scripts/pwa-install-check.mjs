@@ -161,7 +161,7 @@ const browser = await chromium.launch();
   await ctx.close();
 }
 
-// ============ CONTEXT D: PWA plumbing (manifest fields + SW v3) ============
+// ============ CONTEXT D: PWA plumbing (manifest fields + SW v4) ============
 {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const page = await ctx.newPage();
@@ -173,7 +173,7 @@ const browser = await chromium.launch();
     return r.json();
   });
   ok('D1: manifest served with id', manifest.id === '/');
-  ok('D2: display_override present', Array.isArray(manifest.display_override) && manifest.display_override[0] === 'standalone');
+  ok('D2: display_override REMOVED (HarmonyOS minimal-ui blank-window bug)', manifest.display_override === undefined, JSON.stringify(manifest.display_override));
   ok('D3: 192+512 icons with maskable variant', manifest.icons.length === 3);
 
   const link = await page.evaluate(() => {
@@ -200,7 +200,7 @@ const browser = await chromium.launch();
     return { scope: reg.scope, caches: await caches.keys() };
   });
   ok('D7: SW registered', !!swInfo.scope);
-  ok('D8: SW cache bumped to dhibayyuu-v3', (swInfo.caches || []).some((c) => c.includes('v3')), JSON.stringify(swInfo.caches));
+  ok('D8: SW cache bumped to dhibayyuu-v4', (swInfo.caches || []).some((c) => c.includes('v4')), JSON.stringify(swInfo.caches));
   await ctx.close();
 }
 
