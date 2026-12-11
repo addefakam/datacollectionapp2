@@ -11,6 +11,7 @@ import {
   X,
   ChevronDown,
   ChevronRight,
+  ChevronUp,
   CornerDownRight,
   MapPinned,
   BarChart3,
@@ -391,9 +392,12 @@ function CategoriesSection() {
     kind: 'sector' | 'sub';
     id: string;
     name: string;
+    parentId?: string;
   } | null>(null);
   const [editName, setEditName] = useState('');
+  const [editParentId, setEditParentId] = useState('');
   const [savingEdit, setSavingEdit] = useState(false);
+  const [moving, setMoving] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<{
     kind: 'sector' | 'sub';
     id: string;
@@ -461,6 +465,57 @@ function CategoriesSection() {
     }
   };
 
+  // Reorder a sector within the whole list (place) — the survey, filters
+  // and records all follow this order.
+  const moveSector = async (id: string, direction: 'up' | 'down') => {
+    setMoving(true);
+    try {
+      const res = await fetch(`/api/industry-categories/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ direction }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to move');
+      await reload();
+    } catch (err) {
+      toast({
+        title: err instanceof Error ? err.message : 'Failed to move',
+        variant: 'destructive',
+      });
+    } finally {
+      setMoving(false);
+    }
+  };
+
+  // Reorder a sub-sector within its sector, or move it under a different
+  // sector (hierarchy) — both via PATCH on the sub-category.
+  const moveSub = async (id: string, payload: { direction: 'up' | 'down' } | { categoryId: string }) => {
+    setMoving(true);
+    try {
+      const res = await fetch(`/api/industry-subcategories/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to move');
+      toast({
+        title: data.movedTo
+          ? `Moved under ${data.movedTo} / Galma ka'e`
+          : 'Sub-sector moved / Gargarame',
+      });
+      await reload();
+    } catch (err) {
+      toast({
+        title: err instanceof Error ? err.message : 'Failed to move',
+        variant: 'destructive',
+      });
+    } finally {
+      setMoving(false);
+    }
+  };
+
   const saveEdit = async () => {
     if (!editTarget) return;
     if (!editName.trim()) {
@@ -469,18 +524,31 @@ function CategoriesSection() {
     }
     setSavingEdit(true);
     try {
-      const res = await fetch(
-        editTarget.kind === 'sector'
-          ? `/api/industry-categories/${editTarget.id}`
-          : `/api/industry-subcategories/${editTarget.id}`,
-        {
-          method: 'PUT',
+      // Rename first (PUT), then re-parent (PATCH { categoryId }) — two
+      // endpoints so a rename conflict never blocks a hierarchy move.
+      if (editName.trim() !== editTarget.name) {
+        const res = await fetch(
+          editTarget.kind === 'sector'
+            ? `/api/industry-categories/${editTarget.id}`
+            : `/api/industry-subcategories/${editTarget.id}`,
+          {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name: editName.trim() }),
+          }
+        );
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Failed to save');
+      }
+      if (editTarget.kind === 'sub' && editTarget.parentId && editParentId !== editTarget.parentId) {
+        const res = await fetch(`/api/industry-subcategories/${editTarget.id}`, {
+          method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name: editName.trim() }),
-        }
-      );
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to save');
+          body: JSON.stringify({ categoryId: editParentId }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Failed to move');
+      }
       toast({
         title:
           editTarget.kind === 'sector'
@@ -541,9 +609,10 @@ function CategoriesSection() {
           Industry Sectors / Goossota Indastrii
         </CardTitle>
         <CardDescription>
-          Sectors offered in the Industry Survey form and data filters. Expand a
-          sector to manage its sub-sectors (Sub-Goossota Indastrii) — they appear
-          in the survey right after picking that sector.
+          Sectors offered in the Industry Survey form and data filters, in the
+          order set with the arrow buttons (system admin). Expand a sector to
+          manage its sub-sectors (Sub-Goossota Indastrii) — reorder them with
+          the same arrows, or use Edit to move one under a different sector.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -566,7 +635,7 @@ function CategoriesSection() {
           <p className="py-4 text-center text-sm text-muted-foreground">Loading...</p>
         ) : (
           <div className="space-y-2">
-            {categories.map((cat) => {
+            {categories.map((cat, idx) => {
               const subs = cat.subCategories ?? [];
               const open = expandedId === cat.id;
               return (
@@ -593,6 +662,26 @@ function CategoriesSection() {
                         {subs.length} sub
                       </Badge>
                     )}
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="h-8 w-8 shrink-0"
+                      onClick={() => moveSector(cat.id, 'up')}
+                      disabled={moving || idx === 0}
+                      title="Move up"
+                    >
+                      <ChevronUp className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="h-8 w-8 shrink-0"
+                      onClick={() => moveSector(cat.id, 'down')}
+                      disabled={moving || idx === categories.length - 1}
+                      title="Move down"
+                    >
+                      <ChevronDown className="h-4 w-4" />
+                    </Button>
                     <Button
                       size="icon"
                       variant="ghost"
@@ -647,7 +736,7 @@ function CategoriesSection() {
                         </p>
                       ) : (
                         <div className="space-y-1">
-                          {subs.map((s) => (
+                          {subs.map((s, sIdx) => (
                             <div
                               key={s.id}
                               className="flex items-center justify-between gap-2 rounded-md border bg-white px-2 py-1.5"
@@ -661,9 +750,35 @@ function CategoriesSection() {
                                   size="icon"
                                   variant="ghost"
                                   className="h-7 w-7"
+                                  onClick={() => moveSub(s.id, { direction: 'up' })}
+                                  disabled={moving || sIdx === 0}
+                                  title="Move up"
+                                >
+                                  <ChevronUp className="h-3.5 w-3.5" />
+                                </Button>
+                                <Button
+                                  size="icon"
+                                  variant="ghost"
+                                  className="h-7 w-7"
+                                  onClick={() => moveSub(s.id, { direction: 'down' })}
+                                  disabled={moving || sIdx === subs.length - 1}
+                                  title="Move down"
+                                >
+                                  <ChevronDown className="h-3.5 w-3.5" />
+                                </Button>
+                                <Button
+                                  size="icon"
+                                  variant="ghost"
+                                  className="h-7 w-7"
                                   onClick={() => {
-                                    setEditTarget({ kind: 'sub', id: s.id, name: s.name });
+                                    setEditTarget({
+                                      kind: 'sub',
+                                      id: s.id,
+                                      name: s.name,
+                                      parentId: cat.id,
+                                    });
                                     setEditName(s.name);
+                                    setEditParentId(cat.id);
                                   }}
                                   title="Edit"
                                 >
@@ -703,6 +818,29 @@ function CategoriesSection() {
             </DialogTitle>
           </DialogHeader>
           <Input value={editName} onChange={(e) => setEditName(e.target.value)} />
+          {editTarget?.kind === 'sub' && (
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-sub-parent">
+                Parent sector / Goossa Guddaa
+              </Label>
+              <Select value={editParentId} onValueChange={setEditParentId}>
+                <SelectTrigger id="edit-sub-parent">
+                  <SelectValue placeholder="Pick a sector" />
+                </SelectTrigger>
+                <SelectContent>
+                  {categories.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>
+                      {c.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                Moving a sub-sector under a different sector changes where it
+                appears in the survey.
+              </p>
+            </div>
+          )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setEditTarget(null)} disabled={savingEdit}>
               Cancel
