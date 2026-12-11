@@ -1,0 +1,945 @@
+     1→'use client';
+     2→
+     3→import { useEffect, useState } from 'react';
+     4→import {
+     5→  MapPin,
+     6→  Factory,
+     7→  Plus,
+     8→  Pencil,
+     9→  Trash2,
+    10→  Loader2,
+    11→  X,
+    12→  ChevronDown,
+    13→  ChevronRight,
+    14→  ChevronUp,
+    15→  CornerDownRight,
+    16→  MapPinned,
+    17→  BarChart3,
+    18→  ClipboardList,
+    19→} from 'lucide-react';
+    20→import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+    21→import { Button } from '@/components/ui/button';
+    22→import { Input } from '@/components/ui/input';
+    23→import { Label } from '@/components/ui/label';
+    24→import { Badge } from '@/components/ui/badge';
+    25→import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+    26→import {
+    27→  Select,
+    28→  SelectContent,
+    29→  SelectItem,
+    30→  SelectTrigger,
+    31→  SelectValue,
+    32→} from '@/components/ui/select';
+    33→import {
+    34→  Dialog,
+    35→  DialogContent,
+    36→  DialogDescription,
+    37→  DialogFooter,
+    38→  DialogHeader,
+    39→  DialogTitle,
+    40→} from '@/components/ui/dialog';
+    41→import {
+    42→  AlertDialog,
+    43→  AlertDialogAction,
+    44→  AlertDialogCancel,
+    45→  AlertDialogContent,
+    46→  AlertDialogDescription,
+    47→  AlertDialogFooter,
+    48→  AlertDialogHeader,
+    49→  AlertDialogTitle,
+    50→} from '@/components/ui/alert-dialog';
+    51→import { useToast } from '@/hooks/use-toast';
+    52→import { useSettings, SubCityData } from '@/components/SettingsProvider';
+    53→import { IndustryQuestionnaireSection, IndustryStatsConditionSection } from '@/components/industry/IndustrySurveySettings';
+    54→import { SurveyQuestionsSection } from '@/components/admin/SectorSurveyQuestionsSection';
+    55→import SmeQuestionnaireManager from '@/components/smallenterprise/SmeQuestionnaireManager';
+    56→
+    57→// ============ Sub-Cities & Areas section ============
+    58→
+    59→function SubCityEditDialog({
+    60→  subCity,
+    61→  onClose,
+    62→  onSaved,
+    63→}: {
+    64→  subCity: SubCityData | null;
+    65→  onClose: () => void;
+    66→  onSaved: () => void;
+    67→}) {
+    68→  const { toast } = useToast();
+    69→  const [name, setName] = useState(subCity?.name || '');
+    70→  const [areas, setAreas] = useState<string[]>(subCity?.areas || []);
+    71→  const [newArea, setNewArea] = useState('');
+    72→  const [saving, setSaving] = useState(false);
+    73→
+    74→  const addArea = () => {
+    75→    const a = newArea.trim();
+    76→    if (!a) return;
+    77→    if (areas.some((x) => x.toLowerCase() === a.toLowerCase())) {
+    78→      toast({ title: 'Area already exists / Naannoon kun jira', variant: 'destructive' });
+    79→      return;
+    80→    }
+    81→    setAreas([...areas, a]);
+    82→    setNewArea('');
+    83→  };
+    84→
+    85→  const removeArea = (a: string) => setAreas(areas.filter((x) => x !== a));
+    86→
+    87→  const save = async () => {
+    88→    if (!name.trim()) {
+    89→      toast({ title: 'Name is required / Maqaa barbaachisa', variant: 'destructive' });
+    90→      return;
+    91→    }
+    92→    setSaving(true);
+    93→    try {
+    94→      const res = await fetch(`/api/sub-cities/${subCity!.id}`, {
+    95→        method: 'PUT',
+    96→        headers: { 'Content-Type': 'application/json' },
+    97→        body: JSON.stringify({ name: name.trim(), areas }),
+    98→      });
+    99→      const data = await res.json();
+   100→      if (!res.ok) throw new Error(data.error || 'Failed to save');
+   101→      toast({ title: 'Sub-city updated / Fooyyee\'eera' });
+   102→      onSaved();
+   103→      onClose();
+   104→    } catch (err) {
+   105→      toast({
+   106→        title: err instanceof Error ? err.message : 'Failed to save',
+   107→        variant: 'destructive',
+   108→      });
+   109→    } finally {
+   110→      setSaving(false);
+   111→    }
+   112→  };
+   113→
+   114→  return (
+   115→    <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-md">
+   116→      <DialogHeader>
+   117→        <DialogTitle>Edit Sub-City / Kuttaa Maggalaa Sirreessuu</DialogTitle>
+   118→        <DialogDescription>
+   119→          Rename the sub-city and manage its woredas (areas).
+   120→        </DialogDescription>
+   121→      </DialogHeader>
+   122→
+   123→      <div className="space-y-4 py-1">
+   124→        <div className="space-y-1.5">
+   125→          <Label htmlFor="edit-sc-name">Sub-City Name / Maqaa Kuttaa *</Label>
+   126→          <Input
+   127→            id="edit-sc-name"
+   128→            value={name}
+   129→            onChange={(e) => setName(e.target.value)}
+   130→            placeholder="e.g. Dukam"
+   131→          />
+   132→        </div>
+   133→
+   134→        <div className="space-y-1.5">
+   135→          <Label>Woredas / Areas (Werada)</Label>
+   136→          <div className="flex gap-2">
+   137→            <Input
+   138→              value={newArea}
+   139→              onChange={(e) => setNewArea(e.target.value)}
+   140→              onKeyDown={(e) => {
+   141→                if (e.key === 'Enter') {
+   142→                  e.preventDefault();
+   143→                  addArea();
+   144→                }
+   145→              }}
+   146→              placeholder="Add woreda / Werada dabaluu"
+   147→            />
+   148→            <Button type="button" size="sm" variant="outline" onClick={addArea}>
+   149→              <Plus className="h-4 w-4" />
+   150→            </Button>
+   151→          </div>
+   152→          {areas.length === 0 ? (
+   153→            <p className="text-xs text-muted-foreground">No areas yet.</p>
+   154→          ) : (
+   155→            <div className="flex flex-wrap gap-1.5">
+   156→              {areas.map((a) => (
+   157→                <Badge key={a} variant="secondary" className="gap-1 pr-1">
+   158→                  {a}
+   159→                  <button
+   160→                    type="button"
+   161→                    onClick={() => removeArea(a)}
+   162→                    className="rounded-full p-0.5 hover:bg-muted-foreground/20"
+   163→                    aria-label={`Remove ${a}`}
+   164→                  >
+   165→                    <X className="h-3 w-3" />
+   166→                  </button>
+   167→                </Badge>
+   168→              ))}
+   169→            </div>
+   170→          )}
+   171→        </div>
+   172→      </div>
+   173→
+   174→      <DialogFooter>
+   175→        <Button variant="outline" onClick={onClose} disabled={saving}>
+   176→          Cancel
+   177→        </Button>
+   178→        <Button onClick={save} disabled={saving}>
+   179→          {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+   180→          Save / Olmaa
+   181→        </Button>
+   182→      </DialogFooter>
+   183→    </DialogContent>
+   184→  );
+   185→}
+   186→
+   187→function SubCitiesSection() {
+   188→  const { subCities, reload, loading } = useSettings();
+   189→  const { toast } = useToast();
+   190→  const [newName, setNewName] = useState('');
+   191→  const [newAreas, setNewAreas] = useState('');
+   192→  const [adding, setAdding] = useState(false);
+   193→  const [editTarget, setEditTarget] = useState<SubCityData | null>(null);
+   194→  const [deleteTarget, setDeleteTarget] = useState<SubCityData | null>(null);
+   195→  const [deleting, setDeleting] = useState(false);
+   196→
+   197→  // Rows from the hardcoded fallback list carry fake ids ("default-N") that
+   198→  // don't exist in the database — editing them would always fail to save.
+   199→  // Refresh from the server first so the user edits a real row.
+   200→  const openEdit = (sc: SubCityData) => {
+   201→    if (sc.id.startsWith('default-')) {
+   202→      toast({
+   203→        title: 'Refreshing data… / Deetaa haaromsaa jira…',
+   204→        description: 'The sub-city list was not loaded from the server yet. Try Edit again in a moment.',
+   205→        variant: 'destructive',
+   206→      });
+   207→      reload();
+   208→      return;
+   209→    }
+   210→    setEditTarget(sc);
+   211→  };
+   212→
+   213→  const add = async () => {
+   214→    if (!newName.trim()) {
+   215→      toast({ title: 'Name is required / Maqaa barbaachisa', variant: 'destructive' });
+   216→      return;
+   217→    }
+   218→    setAdding(true);
+   219→    try {
+   220→      const areas = newAreas
+   221→        .split(',')
+   222→        .map((a) => a.trim())
+   223→        .filter(Boolean);
+   224→      const res = await fetch('/api/sub-cities', {
+   225→        method: 'POST',
+   226→        headers: { 'Content-Type': 'application/json' },
+   227→        body: JSON.stringify({ name: newName.trim(), areas }),
+   228→      });
+   229→      const data = await res.json();
+   230→      if (!res.ok) throw new Error(data.error || 'Failed to add');
+   231→      toast({ title: 'Sub-city added / Kuttaa maggalaa dabalame' });
+   232→      setNewName('');
+   233→      setNewAreas('');
+   234→      await reload();
+   235→    } catch (err) {
+   236→      toast({
+   237→        title: err instanceof Error ? err.message : 'Failed to add',
+   238→        variant: 'destructive',
+   239→      });
+   240→    } finally {
+   241→      setAdding(false);
+   242→    }
+   243→  };
+   244→
+   245→  const remove = async () => {
+   246→    if (!deleteTarget) return;
+   247→    setDeleting(true);
+   248→    try {
+   249→      const res = await fetch(`/api/sub-cities/${deleteTarget.id}`, { method: 'DELETE' });
+   250→      const data = await res.json();
+   251→      if (!res.ok) throw new Error(data.error || 'Failed to delete');
+   252→      toast({ title: 'Sub-city deleted / Balleessera' });
+   253→      setDeleteTarget(null);
+   254→      await reload();
+   255→    } catch (err) {
+   256→      toast({
+   257→        title: err instanceof Error ? err.message : 'Failed to delete',
+   258→        variant: 'destructive',
+   259→      });
+   260→    } finally {
+   261→      setDeleting(false);
+   262→    }
+   263→  };
+   264→
+   265→  return (
+   266→    <Card>
+   267→      <CardHeader className="pb-3">
+   268→        <CardTitle className="flex items-center gap-2 text-base">
+   269→          <MapPin className="h-4 w-4 text-teal-600" />
+   270→          Sub-Cities &amp; Woredas / Kututta Maggalaa fi Werada
+   271→        </CardTitle>
+   272→        <CardDescription>
+   273→          These lists appear in every survey form, filters and user assignments.
+   274→        </CardDescription>
+   275→      </CardHeader>
+   276→      <CardContent className="space-y-4">
+   277→        {/* Add form */}
+   278→        <div className="space-y-2 rounded-lg border bg-muted/30 p-3">
+   279→          <div className="grid gap-2 sm:grid-cols-2">
+   280→            <Input
+   281→              value={newName}
+   282→              onChange={(e) => setNewName(e.target.value)}
+   283→              placeholder="New sub-city / Kuttaa haaraa"
+   284→            />
+   285→            <Input
+   286→              value={newAreas}
+   287→              onChange={(e) => setNewAreas(e.target.value)}
+   288→              placeholder="Woredas, comma separated (optional)"
+   289→            />
+   290→          </div>
+   291→          <Button size="sm" onClick={add} disabled={adding}>
+   292→            {adding ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plus className="mr-2 h-4 w-4" />}
+   293→            Add Sub-City / Dabaluu
+   294→          </Button>
+   295→        </div>
+   296→
+   297→        {/* List */}
+   298→        {loading ? (
+   299→          <p className="py-4 text-center text-sm text-muted-foreground">Loading...</p>
+   300→        ) : (
+   301→          <div className="space-y-2">
+   302→            {subCities.map((sc) => (
+   303→              <div
+   304→                key={sc.id}
+   305→                className="flex items-center justify-between gap-2 rounded-lg border p-2.5"
+   306→              >
+   307→                <div className="min-w-0">
+   308→                  <p className="truncate text-sm font-medium">{sc.name}</p>
+   309→                  <p className="truncate text-xs text-muted-foreground">
+   310→                    {sc.areas.length > 0 ? sc.areas.join(', ') : 'No woredas'}
+   311→                  </p>
+   312→                </div>
+   313→                <div className="flex shrink-0 gap-1">
+   314→                  <Button
+   315→                    size="icon"
+   316→                    variant="ghost"
+   317→                    className="h-8 w-8"
+   318→                    onClick={() => openEdit(sc)}
+   319→                    title="Edit"
+   320→                  >
+   321→                    <Pencil className="h-4 w-4" />
+   322→                  </Button>
+   323→                  <Button
+   324→                    size="icon"
+   325→                    variant="ghost"
+   326→                    className="h-8 w-8 text-red-600 hover:bg-red-50 hover:text-red-700"
+   327→                    onClick={() => setDeleteTarget(sc)}
+   328→                    title="Delete"
+   329→                  >
+   330→                    <Trash2 className="h-4 w-4" />
+   331→                  </Button>
+   332→                </div>
+   333→              </div>
+   334→            ))}
+   335→            {subCities.length === 0 && (
+   336→              <p className="py-4 text-center text-sm text-muted-foreground">
+   337→                No sub-cities yet. Add the first one above.
+   338→              </p>
+   339→            )}
+   340→          </div>
+   341→        )}
+   342→      </CardContent>
+   343→
+   344→      {editTarget && (
+   345→        <Dialog open onOpenChange={(open) => !open && setEditTarget(null)}>
+   346→          <SubCityEditDialog
+   347→            key={editTarget.id}
+   348→            subCity={editTarget}
+   349→            onClose={() => setEditTarget(null)}
+   350→            onSaved={reload}
+   351→          />
+   352→        </Dialog>
+   353→      )}
+   354→
+   355→      <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+   356→        <AlertDialogContent>
+   357→          <AlertDialogHeader>
+   358→            <AlertDialogTitle>Delete sub-city?</AlertDialogTitle>
+   359→            <AlertDialogDescription>
+   360→              {deleteTarget?.name} and its {deleteTarget?.areas.length} woreda(s) will be removed
+   361→              from the selection lists. Existing survey records keep their saved sub-city.
+   362→            </AlertDialogDescription>
+   363→          </AlertDialogHeader>
+   364→          <AlertDialogFooter>
+   365→            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+   366→            <AlertDialogAction
+   367→              onClick={(e) => {
+   368→                e.preventDefault();
+   369→                remove();
+   370→              }}
+   371→              className="bg-red-600 hover:bg-red-700"
+   372→              disabled={deleting}
+   373→            >
+   374→              {deleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+   375→              Delete
+   376→            </AlertDialogAction>
+   377→          </AlertDialogFooter>
+   378→        </AlertDialogContent>
+   379→      </AlertDialog>
+   380→    </Card>
+   381→  );
+   382→}
+   383→
+   384→// ============ Industry Categories section ============
+   385→
+   386→function CategoriesSection() {
+   387→  const { categories, reload, loading } = useSettings();
+   388→  const { toast } = useToast();
+   389→  const [newName, setNewName] = useState('');
+   390→  const [adding, setAdding] = useState(false);
+   391→  const [editTarget, setEditTarget] = useState<{
+   392→    kind: 'sector' | 'sub';
+   393→    id: string;
+   394→    name: string;
+   395→    parentId?: string;
+   396→  } | null>(null);
+   397→  const [editName, setEditName] = useState('');
+   398→  const [editParentId, setEditParentId] = useState('');
+   399→  const [savingEdit, setSavingEdit] = useState(false);
+   400→  const [moving, setMoving] = useState(false);
+   401→  const [deleteTarget, setDeleteTarget] = useState<{
+   402→    kind: 'sector' | 'sub';
+   403→    id: string;
+   404→    name: string;
+   405→    subCount?: number;
+   406→  } | null>(null);
+   407→  const [deleting, setDeleting] = useState(false);
+   408→  // Sub-sector management ("Sub-Goossota Indastrii") — one expanded sector
+   409→  // at a time, with an inline add input and per-sub edit/delete actions.
+   410→  const [expandedId, setExpandedId] = useState<string | null>(null);
+   411→  const [subNewName, setSubNewName] = useState('');
+   412→  const [addingSub, setAddingSub] = useState(false);
+   413→
+   414→  const add = async () => {
+   415→    if (!newName.trim()) {
+   416→      toast({ title: 'Name is required / Maqaa barbaachisa', variant: 'destructive' });
+   417→      return;
+   418→    }
+   419→    setAdding(true);
+   420→    try {
+   421→      const res = await fetch('/api/industry-categories', {
+   422→        method: 'POST',
+   423→        headers: { 'Content-Type': 'application/json' },
+   424→        body: JSON.stringify({ name: newName.trim() }),
+   425→      });
+   426→      const data = await res.json();
+   427→      if (!res.ok) throw new Error(data.error || 'Failed to add');
+   428→      toast({ title: 'Sector added / Goossa dabalame' });
+   429→      setNewName('');
+   430→      await reload();
+   431→    } catch (err) {
+   432→      toast({
+   433→        title: err instanceof Error ? err.message : 'Failed to add',
+   434→        variant: 'destructive',
+   435→      });
+   436→    } finally {
+   437→      setAdding(false);
+   438→    }
+   439→  };
+   440→
+   441→  const addSub = async (categoryId: string) => {
+   442→    if (!subNewName.trim()) {
+   443→      toast({ title: 'Name is required / Maqaa barbaachisa', variant: 'destructive' });
+   444→      return;
+   445→    }
+   446→    setAddingSub(true);
+   447→    try {
+   448→      const res = await fetch('/api/industry-subcategories', {
+   449→        method: 'POST',
+   450→        headers: { 'Content-Type': 'application/json' },
+   451→        body: JSON.stringify({ categoryId, name: subNewName.trim() }),
+   452→      });
+   453→      const data = await res.json();
+   454→      if (!res.ok) throw new Error(data.error || 'Failed to add');
+   455→      toast({ title: 'Sub-sector added / Goossa xiqqaa dabalame' });
+   456→      setSubNewName('');
+   457→      await reload();
+   458→    } catch (err) {
+   459→      toast({
+   460→        title: err instanceof Error ? err.message : 'Failed to add',
+   461→        variant: 'destructive',
+   462→      });
+   463→    } finally {
+   464→      setAddingSub(false);
+   465→    }
+   466→  };
+   467→
+   468→  // Reorder a sector within the whole list (place) — the survey, filters
+   469→  // and records all follow this order.
+   470→  const moveSector = async (id: string, direction: 'up' | 'down') => {
+   471→    setMoving(true);
+   472→    try {
+   473→      const res = await fetch(`/api/industry-categories/${id}`, {
+   474→        method: 'PATCH',
+   475→        headers: { 'Content-Type': 'application/json' },
+   476→        body: JSON.stringify({ direction }),
+   477→      });
+   478→      const data = await res.json();
+   479→      if (!res.ok) throw new Error(data.error || 'Failed to move');
+   480→      await reload();
+   481→    } catch (err) {
+   482→      toast({
+   483→        title: err instanceof Error ? err.message : 'Failed to move',
+   484→        variant: 'destructive',
+   485→      });
+   486→    } finally {
+   487→      setMoving(false);
+   488→    }
+   489→  };
+   490→
+   491→  // Reorder a sub-sector within its sector, or move it under a different
+   492→  // sector (hierarchy) — both via PATCH on the sub-category.
+   493→  const moveSub = async (id: string, payload: { direction: 'up' | 'down' } | { categoryId: string }) => {
+   494→    setMoving(true);
+   495→    try {
+   496→      const res = await fetch(`/api/industry-subcategories/${id}`, {
+   497→        method: 'PATCH',
+   498→        headers: { 'Content-Type': 'application/json' },
+   499→        body: JSON.stringify(payload),
+   500→      });
+   501→      const data = await res.json();
+   502→      if (!res.ok) throw new Error(data.error || 'Failed to move');
+   503→      toast({
+   504→        title: data.movedTo
+   505→          ? `Moved under ${data.movedTo} / Galma ka'e`
+   506→          : 'Sub-sector moved / Gargarame',
+   507→      });
+   508→      await reload();
+   509→    } catch (err) {
+   510→      toast({
+   511→        title: err instanceof Error ? err.message : 'Failed to move',
+   512→        variant: 'destructive',
+   513→      });
+   514→    } finally {
+   515→      setMoving(false);
+   516→    }
+   517→  };
+   518→
+   519→  const saveEdit = async () => {
+   520→    if (!editTarget) return;
+   521→    if (!editName.trim()) {
+   522→      toast({ title: 'Name is required / Maqaa barbaachisa', variant: 'destructive' });
+   523→      return;
+   524→    }
+   525→    setSavingEdit(true);
+   526→    try {
+   527→      // Rename first (PUT), then re-parent (PATCH { categoryId }) — two
+   528→      // endpoints so a rename conflict never blocks a hierarchy move.
+   529→      if (editName.trim() !== editTarget.name) {
+   530→        const res = await fetch(
+   531→          editTarget.kind === 'sector'
+   532→            ? `/api/industry-categories/${editTarget.id}`
+   533→            : `/api/industry-subcategories/${editTarget.id}`,
+   534→          {
+   535→            method: 'PUT',
+   536→            headers: { 'Content-Type': 'application/json' },
+   537→            body: JSON.stringify({ name: editName.trim() }),
+   538→          }
+   539→        );
+   540→        const data = await res.json();
+   541→        if (!res.ok) throw new Error(data.error || 'Failed to save');
+   542→      }
+   543→      if (editTarget.kind === 'sub' && editTarget.parentId && editParentId !== editTarget.parentId) {
+   544→        const res = await fetch(`/api/industry-subcategories/${editTarget.id}`, {
+   545→          method: 'PATCH',
+   546→          headers: { 'Content-Type': 'application/json' },
+   547→          body: JSON.stringify({ categoryId: editParentId }),
+   548→        });
+   549→        const data = await res.json();
+   550→        if (!res.ok) throw new Error(data.error || 'Failed to move');
+   551→      }
+   552→      toast({
+   553→        title:
+   554→          editTarget.kind === 'sector'
+   555→            ? 'Sector updated / Fooyyee\'eera'
+   556→            : 'Sub-sector updated / Fooyyee\'eera',
+   557→      });
+   558→      setEditTarget(null);
+   559→      await reload();
+   560→    } catch (err) {
+   561→      toast({
+   562→        title: err instanceof Error ? err.message : 'Failed to save',
+   563→        variant: 'destructive',
+   564→      });
+   565→    } finally {
+   566→      setSavingEdit(false);
+   567→    }
+   568→  };
+   569→
+   570→  const remove = async () => {
+   571→    if (!deleteTarget) return;
+   572→    setDeleting(true);
+   573→    try {
+   574→      const res = await fetch(
+   575→        deleteTarget.kind === 'sector'
+   576→          ? `/api/industry-categories/${deleteTarget.id}`
+   577→          : `/api/industry-subcategories/${deleteTarget.id}`,
+   578→        { method: 'DELETE' }
+   579→      );
+   580→      const data = await res.json();
+   581→      if (!res.ok) throw new Error(data.error || 'Failed to delete');
+   582→      toast({
+   583→        title:
+   584→          data.industriesAffected > 0
+   585→            ? `Deleted. ${data.industriesAffected} existing record(s) still keep this ${
+   586→                deleteTarget.kind === 'sector' ? 'sector' : 'sub-sector'
+   587→              }.`
+   588→            : deleteTarget.kind === 'sector'
+   589→              ? 'Sector deleted / Balleessera'
+   590→              : 'Sub-sector deleted / Balleessera',
+   591→      });
+   592→      setDeleteTarget(null);
+   593→      await reload();
+   594→    } catch (err) {
+   595→      toast({
+   596→        title: err instanceof Error ? err.message : 'Failed to delete',
+   597→        variant: 'destructive',
+   598→      });
+   599→    } finally {
+   600→      setDeleting(false);
+   601→    }
+   602→  };
+   603→
+   604→  return (
+   605→    <Card>
+   606→      <CardHeader className="pb-3">
+   607→        <CardTitle className="flex items-center gap-2 text-base">
+   608→          <Factory className="h-4 w-4 text-teal-600" />
+   609→          Industry Sectors / Goossota Indastrii
+   610→        </CardTitle>
+   611→        <CardDescription>
+   612→          Sectors offered in the Industry Survey form and data filters, in the
+   613→          order set with the arrow buttons (system admin). Expand a sector to
+   614→          manage its sub-sectors (Sub-Goossota Indastrii) — reorder them with
+   615→          the same arrows, or use Edit to move one under a different sector.
+   616→        </CardDescription>
+   617→      </CardHeader>
+   618→      <CardContent className="space-y-4">
+   619→        {/* Add form */}
+   620→        <div className="flex gap-2 rounded-lg border bg-muted/30 p-3">
+   621→          <Input
+   622→            value={newName}
+   623→            onChange={(e) => setNewName(e.target.value)}
+   624→            onKeyDown={(e) => e.key === 'Enter' && add()}
+   625→            placeholder="New sector / Goossa haaraa"
+   626→          />
+   627→          <Button size="sm" onClick={add} disabled={adding} className="shrink-0">
+   628→            {adding ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Plus className="mr-1 h-4 w-4" />}
+   629→            Add
+   630→          </Button>
+   631→        </div>
+   632→
+   633→        {/* List */}
+   634→        {loading ? (
+   635→          <p className="py-4 text-center text-sm text-muted-foreground">Loading...</p>
+   636→        ) : (
+   637→          <div className="space-y-2">
+   638→            {categories.map((cat, idx) => {
+   639→              const subs = cat.subCategories ?? [];
+   640→              const open = expandedId === cat.id;
+   641→              return (
+   642→                <div key={cat.id} className="rounded-lg border">
+   643→                  <div className="flex items-center gap-1 p-2">
+   644→                    <Button
+   645→                      size="icon"
+   646→                      variant="ghost"
+   647→                      className="h-8 w-8 shrink-0"
+   648→                      onClick={() => {
+   649→                        setExpandedId(open ? null : cat.id);
+   650→                        setSubNewName('');
+   651→                      }}
+   652→                      title={open ? 'Hide sub-sectors' : 'Manage sub-sectors'}
+   653→                    >
+   654→                      {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+   655→                    </Button>
+   656→                    <p className="min-w-0 flex-1 truncate text-sm">{cat.name}</p>
+   657→                    {subs.length > 0 && (
+   658→                      <Badge
+   659→                        variant="secondary"
+   660→                        className="shrink-0 bg-teal-50 text-[10px] font-normal text-teal-700"
+   661→                      >
+   662→                        {subs.length} sub
+   663→                      </Badge>
+   664→                    )}
+   665→                    <Button
+   666→                      size="icon"
+   667→                      variant="ghost"
+   668→                      className="h-8 w-8 shrink-0"
+   669→                      onClick={() => moveSector(cat.id, 'up')}
+   670→                      disabled={moving || idx === 0}
+   671→                      title="Move up"
+   672→                    >
+   673→                      <ChevronUp className="h-4 w-4" />
+   674→                    </Button>
+   675→                    <Button
+   676→                      size="icon"
+   677→                      variant="ghost"
+   678→                      className="h-8 w-8 shrink-0"
+   679→                      onClick={() => moveSector(cat.id, 'down')}
+   680→                      disabled={moving || idx === categories.length - 1}
+   681→                      title="Move down"
+   682→                    >
+   683→                      <ChevronDown className="h-4 w-4" />
+   684→                    </Button>
+   685→                    <Button
+   686→                      size="icon"
+   687→                      variant="ghost"
+   688→                      className="h-8 w-8 shrink-0"
+   689→                      onClick={() => {
+   690→                        setEditTarget({ kind: 'sector', id: cat.id, name: cat.name });
+   691→                        setEditName(cat.name);
+   692→                      }}
+   693→                      title="Edit"
+   694→                    >
+   695→                      <Pencil className="h-4 w-4" />
+   696→                    </Button>
+   697→                    <Button
+   698→                      size="icon"
+   699→                      variant="ghost"
+   700→                      className="h-8 w-8 shrink-0 text-red-600 hover:bg-red-50 hover:text-red-700"
+   701→                      onClick={() =>
+   702→                        setDeleteTarget({ kind: 'sector', id: cat.id, name: cat.name, subCount: subs.length })
+   703→                      }
+   704→                      title="Delete"
+   705→                    >
+   706→                      <Trash2 className="h-4 w-4" />
+   707→                    </Button>
+   708→                  </div>
+   709→                  {open && (
+   710→                    <div className="space-y-2 border-t bg-muted/30 p-2.5">
+   711→                      <div className="flex gap-1.5">
+   712→                        <Input
+   713→                          value={subNewName}
+   714→                          onChange={(e) => setSubNewName(e.target.value)}
+   715→                          onKeyDown={(e) => e.key === 'Enter' && addSub(cat.id)}
+   716→                          placeholder="New sub-sector / Goossa xiqqaa haaraa"
+   717→                          className="h-8 text-xs sm:text-sm"
+   718→                        />
+   719→                        <Button
+   720→                          size="sm"
+   721→                          className="h-8 shrink-0"
+   722→                          onClick={() => addSub(cat.id)}
+   723→                          disabled={addingSub}
+   724→                        >
+   725→                          {addingSub ? (
+   726→                            <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
+   727→                          ) : (
+   728→                            <Plus className="mr-1 h-3.5 w-3.5" />
+   729→                          )}
+   730→                          Add
+   731→                        </Button>
+   732→                      </div>
+   733→                      {subs.length === 0 ? (
+   734→                        <p className="text-xs text-muted-foreground">
+   735→                          No sub-sectors yet — added ones appear in the survey under this sector.
+   736→                        </p>
+   737→                      ) : (
+   738→                        <div className="space-y-1">
+   739→                          {subs.map((s, sIdx) => (
+   740→                            <div
+   741→                              key={s.id}
+   742→                              className="flex items-center justify-between gap-2 rounded-md border bg-white px-2 py-1.5"
+   743→                            >
+   744→                              <span className="flex min-w-0 items-center gap-1.5 text-xs sm:text-sm">
+   745→                                <CornerDownRight className="h-3 w-3 shrink-0 text-teal-500" />
+   746→                                <span className="truncate">{s.name}</span>
+   747→                              </span>
+   748→                              <span className="flex shrink-0 gap-0.5">
+   749→                                <Button
+   750→                                  size="icon"
+   751→                                  variant="ghost"
+   752→                                  className="h-7 w-7"
+   753→                                  onClick={() => moveSub(s.id, { direction: 'up' })}
+   754→                                  disabled={moving || sIdx === 0}
+   755→                                  title="Move up"
+   756→                                >
+   757→                                  <ChevronUp className="h-3.5 w-3.5" />
+   758→                                </Button>
+   759→                                <Button
+   760→                                  size="icon"
+   761→                                  variant="ghost"
+   762→                                  className="h-7 w-7"
+   763→                                  onClick={() => moveSub(s.id, { direction: 'down' })}
+   764→                                  disabled={moving || sIdx === subs.length - 1}
+   765→                                  title="Move down"
+   766→                                >
+   767→                                  <ChevronDown className="h-3.5 w-3.5" />
+   768→                                </Button>
+   769→                                <Button
+   770→                                  size="icon"
+   771→                                  variant="ghost"
+   772→                                  className="h-7 w-7"
+   773→                                  onClick={() => {
+   774→                                    setEditTarget({
+   775→                                      kind: 'sub',
+   776→                                      id: s.id,
+   777→                                      name: s.name,
+   778→                                      parentId: cat.id,
+   779→                                    });
+   780→                                    setEditName(s.name);
+   781→                                    setEditParentId(cat.id);
+   782→                                  }}
+   783→                                  title="Edit"
+   784→                                >
+   785→                                  <Pencil className="h-3.5 w-3.5" />
+   786→                                </Button>
+   787→                                <Button
+   788→                                  size="icon"
+   789→                                  variant="ghost"
+   790→                                  className="h-7 w-7 text-red-600 hover:bg-red-50 hover:text-red-700"
+   791→                                  onClick={() => setDeleteTarget({ kind: 'sub', id: s.id, name: s.name })}
+   792→                                  title="Delete"
+   793→                                >
+   794→                                  <Trash2 className="h-3.5 w-3.5" />
+   795→                                </Button>
+   796→                              </span>
+   797→                            </div>
+   798→                          ))}
+   799→                        </div>
+   800→                      )}
+   801→                    </div>
+   802→                  )}
+   803→                </div>
+   804→              );
+   805→            })}
+   806→          </div>
+   807→        )}
+   808→      </CardContent>
+   809→
+   810→      {/* Edit dialog */}
+   811→      <Dialog open={!!editTarget} onOpenChange={(open) => !open && setEditTarget(null)}>
+   812→        <DialogContent className="sm:max-w-sm">
+   813→          <DialogHeader>
+   814→            <DialogTitle>
+   815→              {editTarget?.kind === 'sub'
+   816→                ? 'Edit Sub-Sector / Goossa Xiqqaa Sirreessuu'
+   817→                : 'Edit Sector / Goossa Sirreessuu'}
+   818→            </DialogTitle>
+   819→          </DialogHeader>
+   820→          <Input value={editName} onChange={(e) => setEditName(e.target.value)} />
+   821→          {editTarget?.kind === 'sub' && (
+   822→            <div className="space-y-1.5">
+   823→              <Label htmlFor="edit-sub-parent">
+   824→                Parent sector / Goossa Guddaa
+   825→              </Label>
+   826→              <Select value={editParentId} onValueChange={setEditParentId}>
+   827→                <SelectTrigger id="edit-sub-parent">
+   828→                  <SelectValue placeholder="Pick a sector" />
+   829→                </SelectTrigger>
+   830→                <SelectContent>
+   831→                  {categories.map((c) => (
+   832→                    <SelectItem key={c.id} value={c.id}>
+   833→                      {c.name}
+   834→                    </SelectItem>
+   835→                  ))}
+   836→                </SelectContent>
+   837→              </Select>
+   838→              <p className="text-xs text-muted-foreground">
+   839→                Moving a sub-sector under a different sector changes where it
+   840→                appears in the survey.
+   841→              </p>
+   842→            </div>
+   843→          )}
+   844→          <DialogFooter>
+   845→            <Button variant="outline" onClick={() => setEditTarget(null)} disabled={savingEdit}>
+   846→              Cancel
+   847→            </Button>
+   848→            <Button onClick={saveEdit} disabled={savingEdit}>
+   849→              {savingEdit && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+   850→              Save / Olmaa
+   851→            </Button>
+   852→          </DialogFooter>
+   853→        </DialogContent>
+   854→      </Dialog>
+   855→
+   856→      {/* Delete confirm */}
+   857→      <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+   858→        <AlertDialogContent>
+   859→          <AlertDialogHeader>
+   860→            <AlertDialogTitle>
+   861→              {deleteTarget?.kind === 'sub' ? 'Delete sub-sector?' : 'Delete sector?'}
+   862→            </AlertDialogTitle>
+   863→            <AlertDialogDescription>
+   864→              {deleteTarget?.kind === 'sub'
+   865→                ? `${deleteTarget?.name} will be removed from the selection lists. Existing survey
+   866→                records are not changed.`
+   867→                : `${deleteTarget?.name}${
+   868→                    deleteTarget?.subCount
+   869→                      ? ` and its ${deleteTarget.subCount} sub-sector(s) will also be removed`
+   870→                      : ''
+   871→                  } from the selection lists. Existing survey records are not changed.`}
+   872→            </AlertDialogDescription>
+   873→          </AlertDialogHeader>
+   874→          <AlertDialogFooter>
+   875→            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+   876→            <AlertDialogAction
+   877→              onClick={(e) => {
+   878→                e.preventDefault();
+   879→                remove();
+   880→              }}
+   881→              className="bg-red-600 hover:bg-red-700"
+   882→              disabled={deleting}
+   883→            >
+   884→              {deleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+   885→              Delete
+   886→            </AlertDialogAction>
+   887→          </AlertDialogFooter>
+   888→        </AlertDialogContent>
+   889→      </AlertDialog>
+   890→    </Card>
+   891→  );
+   892→}
+   893→
+   894→// ============ Main component ============
+   895→
+   896→export default function SettingsManager() {
+   897→  return (
+   898→    <div className="space-y-3">
+   899→      <Tabs defaultValue="locations">
+   900→        <TabsList className="grid w-full grid-cols-4">
+   901→          <TabsTrigger value="locations" className="gap-1.5">
+   902→            <MapPinned className="h-4 w-4" />
+   903→            <span className="text-[11px] sm:text-sm">Locations</span>
+   904→          </TabsTrigger>
+   905→          <TabsTrigger value="categories" className="gap-1.5">
+   906→            <Factory className="h-4 w-4" />
+   907→            <span className="text-[11px] sm:text-sm">Sectors</span>
+   908→          </TabsTrigger>
+   909→          <TabsTrigger value="survey" className="gap-1.5">
+   910→            <ClipboardList className="h-4 w-4" />
+   911→            <span className="text-[11px] sm:text-sm">Survey</span>
+   912→          </TabsTrigger>
+   913→          <TabsTrigger value="stats" className="gap-1.5">
+   914→            <BarChart3 className="h-4 w-4" />
+   915→            <span className="text-[11px] sm:text-sm">Stats</span>
+   916→          </TabsTrigger>
+   917→        </TabsList>
+   918→
+   919→        <TabsContent value="locations" className="mt-3">
+   920→          <SubCitiesSection />
+   921→        </TabsContent>
+   922→        <TabsContent value="categories" className="mt-3">
+   923→          <CategoriesSection />
+   924→        </TabsContent>
+   925→        <TabsContent value="survey" className="mt-3">
+   926→          <div className="space-y-4">
+   927→            <IndustryQuestionnaireSection />
+   928→            <SurveyQuestionsSection sector="guesthouse" />
+   929→            <SurveyQuestionsSection sector="health" />
+   930→            <SurveyQuestionsSection sector="education" />
+   931→            <SurveyQuestionsSection sector="agriculture" />
+   932→            {/* Small Enterprise uses its full manager here too — add / modify /
+   933→                remove stay consistent between this settings page and the
+   934→                module's own Manage workspace. */}
+   935→            <SmeQuestionnaireManager />
+   936→          </div>
+   937→        </TabsContent>
+   938→        <TabsContent value="stats" className="mt-3">
+   939→          <IndustryStatsConditionSection />
+   940→        </TabsContent>
+   941→      </Tabs>
+   942→    </div>
+   943→  );
+   944→}
+   945→
