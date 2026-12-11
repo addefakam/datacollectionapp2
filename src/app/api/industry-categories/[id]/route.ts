@@ -38,11 +38,15 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   }
 }
 
-// PATCH /api/industry-categories/[id] — move a sector up/down in the
-// admin-defined order ("adjust the sectors' place"). The display order
-// everywhere (survey forms, filters, records) is sortOrder first, so the
-// whole list is renumbered 0..n-1 on every move: legacy rows that share the
-// same sortOrder can never pin two sectors to one position.
+// PATCH /api/industry-categories/[id] — two admin-only moves:
+//   { demoteToCategoryId } → the sector becomes a sub-sector of the chosen
+//     sector ("move sector from main to sub"); its own sub-sectors move along
+//     as siblings of it under the new parent, so no taxonomy entry is lost.
+//   { direction: 'up' | 'down' } → reorder within the main list ("adjust the
+//     sectors' place"). The display order everywhere (survey forms, filters,
+//     records) is sortOrder first, so affected lists are renumbered 0..n-1 on
+//     every change: legacy rows that share the same sortOrder can never pin
+//     two sectors to one position.
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { error } = await requireAdmin();
@@ -50,9 +54,114 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
 
     const { id } = await params;
     const body = await request.json();
+
+    // --- demote: main sector becomes a sub-sector of another sector ---
+    const demoteToCategoryId = body?.demoteToCategoryId
+      ? String(body.demoteToCategoryId)
+      : null;
+    if (demoteToCategoryId) {
+      if (demoteToCategoryId === id) {
+        return NextResponse.json(
+          { error: 'A sector cannot become a sub-sector of itself' },
+          { status: 400 }
+        );
+      }
+
+      const category = await db.industryCategory.findUnique({
+        where: { id },
+        include: { subCategories: { orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] } },
+      });
+      if (!category) {
+        return NextResponse.json({ error: 'Category not found' }, { status: 404 });
+      }
+
+      const parent = await db.industryCategory.findUnique({
+        where: { id: demoteToCategoryId },
+        include: { subCategories: true },
+      });
+      if (!parent) {
+        return NextResponse.json({ error: 'Parent sector not found' }, { status: 404 });
+      }
+
+      // Every name landing under the target must be unique there: the
+      // demoted sector itself and each sub-sector that moves along with it.
+      const taken = new Set(parent.subCategories.map((s) => s.name));
+      const conflicts: string[] = [];
+      if (taken.has(category.name)) conflicts.push(category.name);
+      taken.add(category.name);
+      for (const s of category.subCategories) {
+        if (taken.has(s.name)) conflicts.push(s.name);
+        taken.add(s.name);
+      }
+      if (conflicts.length > 0) {
+        return NextResponse.json(
+          {
+            error: `Sub-sector "${conflicts.join('", "')}" already exists under "${parent.name}"`,
+          },
+          { status: 409 }
+        );
+      }
+
+      const maxOrder = await db.industrySubCategory.aggregate({
+        where: { categoryId: demoteToCategoryId },
+        _max: { sortOrder: true },
+      });
+
+      await db.$transaction(async (tx) => {
+        // The demoted sector itself first, then its former sub-sectors in
+        // their previous relative order.
+        let order = (maxOrder._max.sortOrder ?? -1) + 1;
+        await tx.industrySubCategory.create({
+          data: { categoryId: demoteToCategoryId, name: category.name, sortOrder: order++ },
+        });
+        for (const s of category.subCategories) {
+          await tx.industrySubCategory.create({
+            data: { categoryId: demoteToCategoryId, name: s.name, sortOrder: order++ },
+          });
+        }
+        // Removing the category cascades to its old sub rows (copies already
+        // created above); close the gap in the main list.
+        await tx.industryCategory.delete({ where: { id } });
+        const remaining = await tx.industryCategory.findMany({
+          orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+        });
+        for (let i = 0; i < remaining.length; i++) {
+          if (remaining[i].sortOrder !== i) {
+            await tx.industryCategory.update({
+              where: { id: remaining[i].id },
+              data: { sortOrder: i },
+            });
+          }
+        }
+        // Renumber the target's sub list so sortOrder stays dense 0..n-1.
+        const targetSubs = await tx.industrySubCategory.findMany({
+          where: { categoryId: demoteToCategoryId },
+          orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+        });
+        for (let i = 0; i < targetSubs.length; i++) {
+          if (targetSubs[i].sortOrder !== i) {
+            await tx.industrySubCategory.update({
+              where: { id: targetSubs[i].id },
+              data: { sortOrder: i },
+            });
+          }
+        }
+      });
+
+      return NextResponse.json({
+        success: true,
+        movedUnder: parent.name,
+        subsMovedAlong: category.subCategories.length,
+      });
+    }
+
+    // --- reorder within the main list ---
     const direction = body?.direction === 'up' ? 'up' : body?.direction === 'down' ? 'down' : null;
     if (!direction) {
-      return NextResponse.json({ error: "direction must be 'up' or 'down'" }, { status: 400 });
+      return NextResponse.json(
+        { error: "Provide direction ('up'/'down') or demoteToCategoryId to move" },
+        { status: 400 }
+      );
     }
 
     const all = await db.industryCategory.findMany({

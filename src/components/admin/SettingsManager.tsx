@@ -13,6 +13,8 @@ import {
   ChevronRight,
   ChevronUp,
   CornerDownRight,
+  ArrowUpToLine,
+  ArrowDownToLine,
   MapPinned,
   BarChart3,
   ClipboardList,
@@ -405,6 +407,18 @@ function CategoriesSection() {
     subCount?: number;
   } | null>(null);
   const [deleting, setDeleting] = useState(false);
+  // Level changes ("move sector from main to sub or from sub to main"):
+  // promote lifts a sub-sector to a top-level sector, demote turns a sector
+  // into a sub-sector of the picked parent (its own subs move along).
+  const [promoteTarget, setPromoteTarget] = useState<{ id: string; name: string } | null>(null);
+  const [promoting, setPromoting] = useState(false);
+  const [demoteTarget, setDemoteTarget] = useState<{
+    id: string;
+    name: string;
+    subCount: number;
+  } | null>(null);
+  const [demoteParentId, setDemoteParentId] = useState('');
+  const [demoting, setDemoting] = useState(false);
   // Sub-sector management ("Sub-Goossota Indastrii") — one expanded sector
   // at a time, with an inline add input and per-sub edit/delete actions.
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -516,6 +530,62 @@ function CategoriesSection() {
     }
   };
 
+  // Promote a sub-sector to a main (top-level) sector — sub → main.
+  const promote = async () => {
+    if (!promoteTarget) return;
+    setPromoting(true);
+    try {
+      const res = await fetch(`/api/industry-subcategories/${promoteTarget.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ promote: true }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to promote');
+      toast({
+        title: `${promoteTarget.name} is now a main sector / Goossa guddaa ta'eera`,
+      });
+      setPromoteTarget(null);
+      await reload();
+    } catch (err) {
+      toast({
+        title: err instanceof Error ? err.message : 'Failed to promote',
+        variant: 'destructive',
+      });
+    } finally {
+      setPromoting(false);
+    }
+  };
+
+  // Demote a main sector into a sub-sector of the picked parent — main → sub.
+  // The API also moves the sector's own sub-sectors under the new parent.
+  const demote = async () => {
+    if (!demoteTarget || !demoteParentId) return;
+    setDemoting(true);
+    try {
+      const res = await fetch(`/api/industry-categories/${demoteTarget.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ demoteToCategoryId: demoteParentId }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to move');
+      toast({
+        title: `${demoteTarget.name} moved under ${data.movedUnder} / Galma ka'e`,
+      });
+      setDemoteTarget(null);
+      setExpandedId(null);
+      await reload();
+    } catch (err) {
+      toast({
+        title: err instanceof Error ? err.message : 'Failed to move',
+        variant: 'destructive',
+      });
+    } finally {
+      setDemoting(false);
+    }
+  };
+
   const saveEdit = async () => {
     if (!editTarget) return;
     if (!editName.trim()) {
@@ -612,7 +682,9 @@ function CategoriesSection() {
           Sectors offered in the Industry Survey form and data filters, in the
           order set with the arrow buttons (system admin). Expand a sector to
           manage its sub-sectors (Sub-Goossota Indastrii) — reorder them with
-          the same arrows, or use Edit to move one under a different sector.
+          the same arrows, use Edit to move one under a different sector, and
+          switch levels with Make main sector (sub → main) or Make sub-sector
+          (main → sub).
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -693,6 +765,19 @@ function CategoriesSection() {
                       title="Edit"
                     >
                       <Pencil className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="h-8 w-8 shrink-0"
+                      onClick={() => {
+                        setDemoteTarget({ id: cat.id, name: cat.name, subCount: subs.length });
+                        setDemoteParentId('');
+                      }}
+                      disabled={moving || categories.length < 2}
+                      title="Make sub-sector"
+                    >
+                      <ArrowDownToLine className="h-4 w-4" />
                     </Button>
                     <Button
                       size="icon"
@@ -787,6 +872,15 @@ function CategoriesSection() {
                                 <Button
                                   size="icon"
                                   variant="ghost"
+                                  className="h-7 w-7"
+                                  onClick={() => setPromoteTarget({ id: s.id, name: s.name })}
+                                  title="Make main sector"
+                                >
+                                  <ArrowUpToLine className="h-3.5 w-3.5" />
+                                </Button>
+                                <Button
+                                  size="icon"
+                                  variant="ghost"
                                   className="h-7 w-7 text-red-600 hover:bg-red-50 hover:text-red-700"
                                   onClick={() => setDeleteTarget({ kind: 'sub', id: s.id, name: s.name })}
                                   title="Delete"
@@ -852,6 +946,85 @@ function CategoriesSection() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Demote dialog — main sector becomes a sub-sector of the picked parent */}
+      <Dialog open={!!demoteTarget} onOpenChange={(open) => !open && setDemoteTarget(null)}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Make sub-sector / Goossa xiqqaa godhi</DialogTitle>
+            <DialogDescription>
+              {demoteTarget && (
+                <>
+                  &ldquo;{demoteTarget.name}&rdquo; will become a sub-sector of the sector you pick
+                  below.
+                  {demoteTarget.subCount > 0 &&
+                    ` Its ${demoteTarget.subCount} sub-sector(s) will move under it as well.`}
+                </>
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-1.5">
+            <Label htmlFor="demote-parent">Parent sector / Goossa Guddaa</Label>
+            <Select value={demoteParentId} onValueChange={setDemoteParentId}>
+              <SelectTrigger id="demote-parent">
+                <SelectValue placeholder="Pick a sector" />
+              </SelectTrigger>
+              <SelectContent>
+                {categories
+                  .filter((c) => c.id !== demoteTarget?.id)
+                  .map((c) => (
+                    <SelectItem key={c.id} value={c.id}>
+                      {c.name}
+                    </SelectItem>
+                  ))}
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">
+              The sector keeps its name — only its place in the hierarchy changes. Existing survey
+              records are not modified.
+            </p>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDemoteTarget(null)} disabled={demoting}>
+              Cancel
+            </Button>
+            <Button onClick={demote} disabled={demoting || !demoteParentId}>
+              {demoting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Move / Gargarame
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Promote confirm — sub-sector becomes a top-level sector */}
+      <AlertDialog open={!!promoteTarget} onOpenChange={(open) => !open && setPromoteTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Make main sector? / Goossa guddaa ta&apos;uu?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {promoteTarget && (
+                <>
+                  &ldquo;{promoteTarget.name}&rdquo; will become a top-level sector and appear in
+                  the main sector list. You can move it back under a sector at any time.
+                </>
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={promoting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault();
+                promote();
+              }}
+              disabled={promoting}
+            >
+              {promoting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Make main sector
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Delete confirm */}
       <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>

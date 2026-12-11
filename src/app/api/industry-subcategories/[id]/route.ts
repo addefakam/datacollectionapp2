@@ -45,7 +45,8 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   }
 }
 
-// PATCH /api/industry-subcategories/[id] — two admin-only hierarchy moves:
+// PATCH /api/industry-subcategories/[id] — three admin-only hierarchy moves:
+//   { promote: true }           → the sub-sector becomes a top-level (main) sector
 //   { direction: 'up' | 'down' } → reorder within the current parent sector
 //   { categoryId }               → move under a different sector
 // ("adjust the sectors' place and hierarchy"). Affected lists are renumbered
@@ -62,6 +63,47 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     const sub = await db.industrySubCategory.findUnique({ where: { id } });
     if (!sub) {
       return NextResponse.json({ error: 'Sub-sector not found' }, { status: 404 });
+    }
+
+    // --- promote: sub-sector becomes a main (top-level) sector ---
+    // Records keep their stored name strings, so existing survey rows are
+    // untouched; the sub only changes which list it appears in.
+    if (body?.promote === true) {
+      const dup = await db.industryCategory.findUnique({ where: { name: sub.name } });
+      if (dup) {
+        return NextResponse.json(
+          { error: `Sector "${sub.name}" already exists at the main level` },
+          { status: 409 }
+        );
+      }
+
+      const maxOrder = await db.industryCategory.aggregate({ _max: { sortOrder: true } });
+      const oldCategoryId = sub.categoryId;
+      const created = await db.$transaction(async (tx) => {
+        const cat = await tx.industryCategory.create({
+          data: { name: sub.name, sortOrder: (maxOrder._max.sortOrder ?? -1) + 1 },
+        });
+        await tx.industrySubCategory.delete({ where: { id } });
+        // Close the gap this sub leaves behind in the old parent's list.
+        const remaining = await tx.industrySubCategory.findMany({
+          where: { categoryId: oldCategoryId },
+          orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+        });
+        for (let i = 0; i < remaining.length; i++) {
+          if (remaining[i].sortOrder !== i) {
+            await tx.industrySubCategory.update({
+              where: { id: remaining[i].id },
+              data: { sortOrder: i },
+            });
+          }
+        }
+        return cat;
+      });
+
+      return NextResponse.json({
+        success: true,
+        category: { id: created.id, name: created.name },
+      });
     }
 
     // --- move under a different parent sector ---
