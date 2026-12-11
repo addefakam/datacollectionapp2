@@ -1,0 +1,653 @@
+     1→'use client';
+     2→
+     3→import { useCallback, useEffect, useState } from 'react';
+     4→import {
+     5→  AlertCircle,
+     6→  BarChart3,
+     7→  Building2,
+     8→  Factory,
+     9→  GraduationCap,
+    10→  Landmark,
+    11→  MapPin,
+    12→  RefreshCw,
+    13→  Sprout,
+    14→  Star,
+    15→  Store,
+    16→  Stethoscope,
+    17→  Tractor,
+    18→  Users,
+    19→  UsersRound,
+    20→  Wheat,
+    21→  type LucideIcon,
+    22→} from 'lucide-react';
+    23→import {
+    24→  Area,
+    25→  AreaChart,
+    26→  Bar,
+    27→  BarChart,
+    28→  CartesianGrid,
+    29→  Cell,
+    30→  Legend,
+    31→  Pie,
+    32→  PieChart,
+    33→  ResponsiveContainer,
+    34→  Tooltip,
+    35→  XAxis,
+    36→  YAxis,
+    37→} from 'recharts';
+    38→import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+    39→import { Skeleton } from '@/components/ui/skeleton';
+    40→import { Button } from '@/components/ui/button';
+    41→import { cn } from '@/lib/utils';
+    42→
+    43→// ---------------------------------------------------------------------------
+    44→// Types & palette
+    45→// ---------------------------------------------------------------------------
+    46→
+    47→interface Overview {
+    48→  modules: { key: string; label: string; count: number }[];
+    49→  totalRecords: number;
+    50→  totals: {
+    51→    employees: number;
+    52→    maleEmployees: number;
+    53→    femaleEmployees: number;
+    54→    students: number;
+    55→    maleStudents: number;
+    56→    femaleStudents: number;
+    57→    teachers: number;
+    58→    maleTeachers: number;
+    59→    femaleTeachers: number;
+    60→    healthStaff: number;
+    61→    maleStaff: number;
+    62→    femaleStaff: number;
+    63→    beds: number;
+    64→    workers: number;
+    65→    maleWorkers: number;
+    66→    femaleWorkers: number;
+    67→    landHectares: number;
+    68→    rooms: number;
+    69→    classrooms: number;
+    70→    mseEmployees: number;
+    71→    mseMaleEmployees: number;
+    72→    mseFemaleEmployees: number;
+    73→    mseCapital: number;
+    74→  };
+    75→  people: { male: number; female: number; total: number };
+    76→  industrySectors: { label: string; count: number }[];
+    77→  educationTypes: { label: string; count: number; students: number }[];
+    78→  agricultureTypes: { label: string; count: number }[];
+    79→  smallEnterpriseTypes: { label: string; count: number }[];
+    80→  hotelLicenseLevels: { label: string; count: number }[];
+    81→  healthFacilityTypes: { label: string; count: number }[];
+    82→  hotelAmenities: { label: string; count: number; total: number }[];
+    83→  healthServices: { label: string; count: number; total: number }[];
+    84→  educationFacilities: { label: string; count: number; total: number }[];
+    85→  agricultureFeatures: { label: string; count: number; total: number }[];
+    86→  subCityCoverage: {
+    87→    subCity: string;
+    88→    Industry: number;
+    89→    Hotel: number;
+    90→    Health: number;
+    91→    Education: number;
+    92→    Agriculture: number;
+    93→    'Small Enterprise': number;
+    94→    total: number;
+    95→  }[];
+    96→  monthly: { month: string; Industry: number; Hotel: number; Health: number; Education: number; Agriculture: number; 'Small Enterprise': number }[];
+    97→  meetings: number;
+    98→  collectors: number;
+    99→  avgHotelRating: number;
+   100→}
+   101→
+   102→const MODULE_COLORS: Record<string, string> = {
+   103→  Industry: '#0d9488',
+   104→  Hotel: '#10b981',
+   105→  Health: '#f59e0b',
+   106→  Education: '#0f766e',
+   107→  Agriculture: '#f97316',
+   108→  'Small Enterprise': '#7c3aed',
+   109→};
+   110→const MALE_COLOR = '#0d9488';
+   111→const FEMALE_COLOR = '#f59e0b';
+   112→
+   113→const MODULE_ICONS: Record<string, LucideIcon> = {
+   114→  industry: Factory,
+   115→  hotel: Building2,
+   116→  health: Stethoscope,
+   117→  education: GraduationCap,
+   118→  agriculture: Sprout,
+   119→  'small-enterprise': Store,
+   120→};
+   121→
+   122→const fmt = (n: number) => n.toLocaleString('en');
+   123→
+   124→// ---------------------------------------------------------------------------
+   125→// Small presentational pieces
+   126→// ---------------------------------------------------------------------------
+   127→
+   128→function StatTile({ icon: Icon, label, value, tint }: { icon: LucideIcon; label: string; value: string; tint: string }) {
+   129→  return (
+   130→    <div className="card-lift flex items-center gap-3 rounded-2xl border border-teal-100 bg-white p-4 shadow-sm">
+   131→      <span className={cn('flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white shadow-md', tint)}>
+   132→        <Icon className="h-5 w-5" />
+   133→      </span>
+   134→      <div className="min-w-0">
+   135→        <p className="truncate text-xl font-extrabold leading-tight text-teal-950">{value}</p>
+   136→        <p className="truncate text-[11px] font-medium uppercase tracking-wide text-teal-900/50">{label}</p>
+   137→      </div>
+   138→    </div>
+   139→  );
+   140→}
+   141→
+   142→function ProgressRow({ label, count, total }: { label: string; count: number; total: number }) {
+   143→  const pct = total > 0 ? Math.round((count / total) * 100) : 0;
+   144→  return (
+   145→    <div>
+   146→      <div className="mb-1 flex items-center justify-between gap-2 text-xs">
+   147→        <span className="truncate font-medium text-teal-950/80">{label}</span>
+   148→        <span className="shrink-0 font-semibold text-teal-800">
+   149→          {fmt(count)}
+   150→          <span className="ml-1 font-normal text-teal-900/45">/ {fmt(total)} · {pct}%</span>
+   151→        </span>
+   152→      </div>
+   153→      <div className="h-2 overflow-hidden rounded-full bg-teal-50">
+   154→        <div
+   155→          className="bg-brand-gradient h-full rounded-full transition-all"
+   156→          style={{ width: `${pct}%` }}
+   157→        />
+   158→      </div>
+   159→    </div>
+   160→  );
+   161→}
+   162→
+   163→function CountList({ title, icon: Icon, rows, unit }: { title: string; icon: LucideIcon; rows: { label: string; count: number }[]; unit?: string }) {
+   164→  const max = Math.max(1, ...rows.map((r) => r.count));
+   165→  return (
+   166→    <Card className="card-lift rounded-2xl border-teal-100">
+   167→      <CardHeader className="pb-3">
+   168→        <CardTitle className="flex items-center gap-2 text-base">
+   169→          <span className="bg-brand-gradient flex h-8 w-8 items-center justify-center rounded-lg text-white shadow-sm">
+   170→            <Icon className="h-4 w-4" />
+   171→          </span>
+   172→          {title}
+   173→        </CardTitle>
+   174→      </CardHeader>
+   175→      <CardContent className="space-y-2.5">
+   176→        {rows.length === 0 && <p className="text-sm text-muted-foreground">No records yet.</p>}
+   177→        {rows.slice(0, 7).map((r) => (
+   178→          <div key={r.label}>
+   179→            <div className="mb-1 flex items-center justify-between gap-2 text-xs">
+   180→              <span className="truncate font-medium text-teal-950/80">{r.label}</span>
+   181→              <span className="shrink-0 font-semibold text-teal-800">
+   182→                {fmt(r.count)}
+   183→                {unit && <span className="ml-0.5 font-normal text-teal-900/45">{unit}</span>}
+   184→              </span>
+   185→            </div>
+   186→            <div className="h-2 overflow-hidden rounded-full bg-teal-50">
+   187→              <div
+   188→                className="h-full rounded-full bg-teal-600/80"
+   189→                style={{ width: `${Math.round((r.count / max) * 100)}%` }}
+   190→              />
+   191→            </div>
+   192→          </div>
+   193→        ))}
+   194→      </CardContent>
+   195→    </Card>
+   196→  );
+   197→}
+   198→
+   199→const chartTooltipStyle = {
+   200→  borderRadius: 12,
+   201→  border: '1px solid #ccf1ea',
+   202→  boxShadow: '0 8px 24px -8px rgba(13,148,136,0.35)',
+   203→  fontSize: 12,
+   204→};
+   205→
+   206→// ---------------------------------------------------------------------------
+   207→// Main dashboard
+   208→// ---------------------------------------------------------------------------
+   209→
+   210→export default function AnalyticsDashboard() {
+   211→  const [data, setData] = useState<Overview | null>(null);
+   212→  const [loading, setLoading] = useState(true);
+   213→  const [error, setError] = useState(false);
+   214→
+   215→  const load = useCallback(() => {
+   216→    setLoading(true);
+   217→    setError(false);
+   218→    fetch('/api/analytics/overview')
+   219→      .then((res) => (res.ok ? res.json() : Promise.reject(new Error('failed'))))
+   220→      .then(setData)
+   221→      .catch(() => setError(true))
+   222→      .finally(() => setLoading(false));
+   223→  }, []);
+   224→
+   225→  useEffect(() => {
+   226→    load();
+   227→  }, [load]);
+   228→
+   229→  if (loading) {
+   230→    return (
+   231→      <div className="space-y-4">
+   232→        <Skeleton className="h-36 w-full rounded-3xl" />
+   233→        <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+   234→          {[1, 2, 3, 4, 5].map((i) => (
+   235→            <Skeleton key={i} className="h-20 rounded-2xl" />
+   236→          ))}
+   237→        </div>
+   238→        <div className="grid gap-4 lg:grid-cols-2">
+   239→          <Skeleton className="h-72 rounded-2xl" />
+   240→          <Skeleton className="h-72 rounded-2xl" />
+   241→        </div>
+   242→      </div>
+   243→    );
+   244→  }
+   245→
+   246→  if (error || !data) {
+   247→    return (
+   248→      <Card className="mx-auto max-w-md rounded-2xl border-amber-200">
+   249→        <CardContent className="flex flex-col items-center gap-3 p-8 text-center">
+   250→          <AlertCircle className="h-8 w-8 text-amber-500" />
+   251→          <p className="text-sm font-medium text-teal-950">Could not load analytics. Check the connection and try again.</p>
+   252→          <Button variant="outline" size="sm" onClick={load}>
+   253→            <RefreshCw className="mr-1.5 h-3.5 w-3.5" /> Retry
+   254→          </Button>
+   255→        </CardContent>
+   256→      </Card>
+   257→    );
+   258→  }
+   259→
+   260→  const today = new Date().toLocaleDateString('en', { day: 'numeric', month: 'long', year: 'numeric' });
+   261→
+   262→  // People-by-group stacked bar data
+   263→  const peopleGroups = [
+   264→    { group: 'Employees', Male: data.totals.maleEmployees, Female: data.totals.femaleEmployees },
+   265→    { group: 'MSE Employees', Male: data.totals.mseMaleEmployees, Female: data.totals.mseFemaleEmployees },
+   266→    { group: 'Students', Male: data.totals.maleStudents, Female: data.totals.femaleStudents },
+   267→    { group: 'Teachers', Male: data.totals.maleTeachers, Female: data.totals.femaleTeachers },
+   268→    { group: 'Health Staff', Male: data.totals.maleStaff, Female: data.totals.femaleStaff },
+   269→    { group: 'Farm Workers', Male: data.totals.maleWorkers, Female: data.totals.femaleWorkers },
+   270→  ].filter((g) => g.Male + g.Female > 0);
+   271→
+   272→  const sexData = [
+   273→    { name: 'Male', value: data.people.male },
+   274→    { name: 'Female', value: data.people.female },
+   275→  ].filter((d) => d.value > 0);
+   276→
+   277→  const empty = data.totalRecords === 0;
+   278→
+   279→  return (
+   280→    <div className="animate-fade-up space-y-5">
+   281→      {/* ============ Hero banner ============ */}
+   282→      <div className="surface-hero relative overflow-hidden rounded-3xl border border-teal-950/40 p-5 text-white shadow-xl shadow-teal-950/25 sm:p-7">
+   283→        <div className="pointer-events-none absolute -right-16 -top-24 h-72 w-72 rounded-full bg-emerald-400/20 blur-3xl" />
+   284→        <div className="pointer-events-none absolute -bottom-28 left-1/3 h-64 w-64 rounded-full bg-teal-300/10 blur-3xl" />
+   285→        <div className="relative">
+   286→          <p className="mb-1 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-teal-100/90">
+   287→            <MapPin className="h-3.5 w-3.5" />
+   288→            Dhibayyuu Sub-City · Bishoftu City Administration
+   289→          </p>
+   290→          <h2 className="text-xl font-extrabold leading-tight sm:text-2xl">
+   291→            Data Insights &amp; Analytics
+   292→          </h2>
+   293→          <p className="mt-1 max-w-2xl text-sm text-teal-50/95">
+   294→            What the collected survey data tells us — people, establishments, services and coverage across all modules.
+   295→          </p>
+   296→          <div className="mt-4 flex flex-wrap items-center gap-2">
+   297→            <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-white ring-1 ring-white/25">
+   298→              {fmt(data.totalRecords)} records · {data.modules.length} modules
+   299→            </span>
+   300→            <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-white ring-1 ring-white/25">
+   301→              {fmt(data.people.total)} people counted
+   302→            </span>
+   303→            <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-medium text-white ring-1 ring-white/25">
+   304→              {data.collectors} collectors · {data.meetings} meetings
+   305→            </span>
+   306→            <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-medium text-white ring-1 ring-white/25">
+   307→              Updated {today}
+   308→            </span>
+   309→          </div>
+   310→        </div>
+   311→      </div>
+   312→
+   313→      {empty ? (
+   314→        <Card className="rounded-2xl border-teal-100">
+   315→          <CardContent className="flex flex-col items-center gap-3 p-10 text-center">
+   316→            <BarChart3 className="h-10 w-10 text-teal-300" />
+   317→            <p className="font-semibold text-teal-950">No survey data yet</p>
+   318→            <p className="max-w-sm text-sm text-muted-foreground">
+   319→              Once collectors submit industry, hotel, health, education or agriculture surveys, insights will appear here automatically.
+   320→            </p>
+   321→          </CardContent>
+   322→        </Card>
+   323→      ) : (
+   324→        <>
+   325→          {/* ============ KPI row ============ */}
+   326→          <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+   327→            {data.modules.map((m) => {
+   328→              const Icon = MODULE_ICONS[m.key] || Landmark;
+   329→              return (
+   330→                <StatTile
+   331→                  key={m.key}
+   332→                  icon={Icon}
+   333→                  label={`${m.label} records`}
+   334→                  value={fmt(m.count)}
+   335→                  tint={m.key === 'health' ? 'bg-gradient-to-br from-amber-500 to-orange-500' : 'bg-brand-gradient'}
+   336→                />
+   337→              );
+   338→            })}
+   339→          </div>
+   340→
+   341→          {/* ============ People & employment ============ */}
+   342→          <div className="grid gap-4 lg:grid-cols-2">
+   343→            <Card className="card-lift rounded-2xl border-teal-100">
+   344→              <CardHeader className="pb-2">
+   345→                <CardTitle className="flex items-center gap-2 text-base">
+   346→                  <UsersRound className="h-4 w-4 text-teal-600" />
+   347→                  People Counted, by Sex
+   348→                </CardTitle>
+   349→                <CardDescription>
+   350→                  Employees, students, teachers, health staff and farm workers recorded in the surveys
+   351→                </CardDescription>
+   352→              </CardHeader>
+   353→              <CardContent>
+   354→                <div className="flex flex-col items-center gap-4 sm:flex-row">
+   355→                  <div className="h-44 w-44 shrink-0">
+   356→                    <ResponsiveContainer width="100%" height="100%">
+   357→                      <PieChart>
+   358→                        <Pie data={sexData} dataKey="value" nameKey="name" innerRadius={46} outerRadius={70} paddingAngle={3} strokeWidth={0}>
+   359→                          {sexData.map((d) => (
+   360→                            <Cell key={d.name} fill={d.name === 'Male' ? MALE_COLOR : FEMALE_COLOR} />
+   361→                          ))}
+   362→                        </Pie>
+   363→                        <Tooltip contentStyle={chartTooltipStyle} formatter={(v) => fmt(Number(v))} />
+   364→                      </PieChart>
+   365→                    </ResponsiveContainer>
+   366→                  </div>
+   367→                  <div className="min-w-0 flex-1 space-y-2">
+   368→                    <p className="text-3xl font-extrabold text-teal-950">{fmt(data.people.total)}</p>
+   369→                    <p className="text-xs text-muted-foreground">total people recorded across all modules</p>
+   370→                    {sexData.map((d) => (
+   371→                      <div key={d.name} className="flex items-center justify-between gap-3 text-sm">
+   372→                        <span className="flex items-center gap-2 font-medium text-teal-950/80">
+   373→                          <span className="h-2.5 w-2.5 rounded-full" style={{ background: d.name === 'Male' ? MALE_COLOR : FEMALE_COLOR }} />
+   374→                          {d.name}
+   375→                        </span>
+   376→                        <span className="font-semibold text-teal-900">
+   377→                          {fmt(d.value)}
+   378→                          <span className="ml-1 text-xs font-normal text-teal-900/50">
+   379→                            ({data.people.total > 0 ? Math.round((d.value / data.people.total) * 100) : 0}%)
+   380→                          </span>
+   381→                        </span>
+   382→                      </div>
+   383→                    ))}
+   384→                  </div>
+   385→                </div>
+   386→              </CardContent>
+   387→            </Card>
+   388→
+   389→            <Card className="card-lift rounded-2xl border-teal-100">
+   390→              <CardHeader className="pb-2">
+   391→                <CardTitle className="flex items-center gap-2 text-base">
+   392→                  <Users className="h-4 w-4 text-teal-600" />
+   393→                  Employment &amp; Enrollment by Sex
+   394→                </CardTitle>
+   395→                <CardDescription>Male / female split within each recorded group</CardDescription>
+   396→              </CardHeader>
+   397→              <CardContent>
+   398→                {peopleGroups.length === 0 ? (
+   399→                  <p className="py-8 text-center text-sm text-muted-foreground">No sex-disaggregated numbers recorded yet.</p>
+   400→                ) : (
+   401→                  <div className="h-56">
+   402→                    <ResponsiveContainer width="100%" height="100%">
+   403→                      <BarChart data={peopleGroups} margin={{ top: 4, right: 8, bottom: 0, left: -14 }}>
+   404→                        <CartesianGrid strokeDasharray="3 3" stroke="#0d948818" vertical={false} />
+   405→                        <XAxis dataKey="group" tick={{ fontSize: 10, fill: '#134e4a' }} interval={0} />
+   406→                        <YAxis tick={{ fontSize: 10, fill: '#134e4a' }} />
+   407→                        <Tooltip contentStyle={chartTooltipStyle} formatter={(v) => fmt(Number(v))} />
+   408→                        <Legend wrapperStyle={{ fontSize: 11 }} />
+   409→                        <Bar dataKey="Male" stackId="sex" fill={MALE_COLOR} radius={[0, 0, 0, 0]} />
+   410→                        <Bar dataKey="Female" stackId="sex" fill={FEMALE_COLOR} radius={[6, 6, 0, 0]} />
+   411→                      </BarChart>
+   412→                    </ResponsiveContainer>
+   413→                  </div>
+   414→                )}
+   415→                <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+   416→                  <div className="rounded-xl bg-teal-50 p-2">
+   417→                    <p className="text-sm font-bold text-teal-900">{fmt(data.totals.employees)}</p>
+   418→                    <p className="text-[10px] uppercase tracking-wide text-teal-900/55">Employees</p>
+   419→                  </div>
+   420→                  <div className="rounded-xl bg-teal-50 p-2">
+   421→                    <p className="text-sm font-bold text-teal-900">{fmt(data.totals.mseEmployees)}</p>
+   422→                    <p className="text-[10px] uppercase tracking-wide text-teal-900/55">MSE jobs</p>
+   423→                  </div>
+   424→                  <div className="rounded-xl bg-teal-50 p-2">
+   425→                    <p className="text-sm font-bold text-teal-900">{fmt(data.totals.students)}</p>
+   426→                    <p className="text-[10px] uppercase tracking-wide text-teal-900/55">Students</p>
+   427→                  </div>
+   428→                </div>
+   429→              </CardContent>
+   430→            </Card>
+   431→          </div>
+   432→
+   433→          {/* ============ Business mix ============ */}
+   434→          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+   435→            <Card className="card-lift rounded-2xl border-teal-100 xl:col-span-1">
+   436→              <CardHeader className="pb-2">
+   437→                <CardTitle className="flex items-center gap-2 text-base">
+   438→                  <Factory className="h-4 w-4 text-teal-600" />
+   439→                  Industry by Sector
+   440→                </CardTitle>
+   441→                <CardDescription>Registered establishments per sector</CardDescription>
+   442→              </CardHeader>
+   443→              <CardContent>
+   444→                {data.industrySectors.length === 0 ? (
+   445→                  <p className="py-6 text-center text-sm text-muted-foreground">No industry records yet.</p>
+   446→                ) : (
+   447→                  <div className="h-56">
+   448→                    <ResponsiveContainer width="100%" height="100%">
+   449→                      <BarChart data={data.industrySectors.slice(0, 6)} layout="vertical" margin={{ top: 0, right: 16, bottom: 0, left: 0 }}>
+   450→                        <CartesianGrid strokeDasharray="3 3" stroke="#0d948818" horizontal={false} />
+   451→                        <XAxis type="number" tick={{ fontSize: 10, fill: '#134e4a' }} allowDecimals={false} />
+   452→                        <YAxis
+   453→                          type="category"
+   454→                          dataKey="label"
+   455→                          width={110}
+   456→                          tick={{ fontSize: 9, fill: '#134e4a' }}
+   457→                        />
+   458→                        <Tooltip contentStyle={chartTooltipStyle} formatter={(v) => [`${v} establishments`, 'Count']} />
+   459→                        <Bar dataKey="count" fill="#0d9488" radius={[0, 6, 6, 0]} barSize={14} />
+   460→                      </BarChart>
+   461→                    </ResponsiveContainer>
+   462→                  </div>
+   463→                )}
+   464→              </CardContent>
+   465→            </Card>
+   466→
+   467→            <CountList
+   468→              title="Education by Institution Type"
+   469→              icon={GraduationCap}
+   470→              rows={data.educationTypes.map((t) => ({ label: t.label, count: t.count }))}
+   471→              unit=" inst."
+   472→            />
+   473→
+   474→            <CountList
+   475→              title="Health Facilities by Type"
+   476→              icon={Stethoscope}
+   477→              rows={data.healthFacilityTypes}
+   478→            />
+   479→
+   480→            <CountList title="Farms by Type" icon={Tractor} rows={data.agricultureTypes} />
+   481→
+   482→            <CountList
+   483→              title="Small Enterprises by Type"
+   484→              icon={Store}
+   485→              rows={data.smallEnterpriseTypes}
+   486→            />
+   487→
+   488→            <CountList title="Hotels by License Level" icon={Building2} rows={data.hotelLicenseLevels} />
+   489→
+   490→            <Card className="card-lift rounded-2xl border-teal-100">
+   491→              <CardHeader className="pb-3">
+   492→                <CardTitle className="flex items-center gap-2 text-base">
+   493→                  <Star className="h-4 w-4 text-amber-500" />
+   494→                  Hospitality Snapshot
+   495→                </CardTitle>
+   496→              </CardHeader>
+   497→              <CardContent className="grid grid-cols-2 gap-2.5">
+   498→                <div className="rounded-xl bg-teal-50 p-3 text-center">
+   499→                  <p className="text-lg font-extrabold text-teal-900">{fmt(data.totals.rooms)}</p>
+   500→                  <p className="text-[10px] font-medium uppercase tracking-wide text-teal-900/55">Guest rooms</p>
+   501→                </div>
+   502→                <div className="rounded-xl bg-amber-50 p-3 text-center">
+   503→                  <p className="text-lg font-extrabold text-amber-700">{data.avgHotelRating || '—'}</p>
+   504→                  <p className="text-[10px] font-medium uppercase tracking-wide text-amber-700/60">Avg. rating</p>
+   505→                </div>
+   506→                <div className="rounded-xl bg-teal-50 p-3 text-center">
+   507→                  <p className="text-lg font-extrabold text-teal-900">{fmt(data.totals.beds)}</p>
+   508→                  <p className="text-[10px] font-medium uppercase tracking-wide text-teal-900/55">Hospital beds</p>
+   509→                </div>
+   510→                <div className="rounded-xl bg-emerald-50 p-3 text-center">
+   511→                  <p className="text-lg font-extrabold text-emerald-700">{fmt(data.totals.landHectares)}</p>
+   512→                  <p className="text-[10px] font-medium uppercase tracking-wide text-emerald-700/60">Hectares farmed</p>
+   513→                </div>
+   514→              </CardContent>
+   515→            </Card>
+   516→          </div>
+   517→
+   518→          {/* ============ Services & amenities ============ */}
+   519→          <Card className="rounded-2xl border-teal-100">
+   520→            <CardHeader className="pb-3">
+   521→              <CardTitle className="flex items-center gap-2 text-base">
+   522→                <Wheat className="h-4 w-4 text-teal-600" />
+   523→                Services &amp; Amenities Coverage
+   524→              </CardTitle>
+   525→              <CardDescription>Share of establishments reporting each service</CardDescription>
+   526→            </CardHeader>
+   527→            <CardContent className="grid gap-x-8 gap-y-5 md:grid-cols-2">
+   528→              <div className="space-y-3">
+   529→                <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-teal-900/55">
+   530→                  <Building2 className="h-3.5 w-3.5" /> Hotel amenities
+   531→                </p>
+   532→                {data.hotelAmenities.map((a) => (
+   533→                  <ProgressRow key={a.label} label={a.label} count={a.count} total={a.total} />
+   534→                ))}
+   535→              </div>
+   536→              <div className="space-y-3">
+   537→                <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-teal-900/55">
+   538→                  <Stethoscope className="h-3.5 w-3.5" /> Health services
+   539→                </p>
+   540→                {data.healthServices.map((a) => (
+   541→                  <ProgressRow key={a.label} label={a.label} count={a.count} total={a.total} />
+   542→                ))}
+   543→              </div>
+   544→              <div className="space-y-3">
+   545→                <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-teal-900/55">
+   546→                  <GraduationCap className="h-3.5 w-3.5" /> Education facilities
+   547→                </p>
+   548→                {data.educationFacilities.map((a) => (
+   549→                  <ProgressRow key={a.label} label={a.label} count={a.count} total={a.total} />
+   550→                ))}
+   551→              </div>
+   552→              <div className="space-y-3">
+   553→                <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-teal-900/55">
+   554→                  <Sprout className="h-3.5 w-3.5" /> Agriculture features
+   555→                </p>
+   556→                {data.agricultureFeatures.map((a) => (
+   557→                  <ProgressRow key={a.label} label={a.label} count={a.count} total={a.total} />
+   558→                ))}
+   559→              </div>
+   560→            </CardContent>
+   561→          </Card>
+   562→
+   563→          {/* ============ Geographic coverage ============ */}
+   564→          <Card className="card-lift rounded-2xl border-teal-100">
+   565→            <CardHeader className="pb-2">
+   566→              <CardTitle className="flex items-center gap-2 text-base">
+   567→                <MapPin className="h-4 w-4 text-teal-600" />
+   568→                Records by Sub-City
+   569→              </CardTitle>
+   570→              <CardDescription>How survey coverage spreads across sub-cities and modules</CardDescription>
+   571→            </CardHeader>
+   572→            <CardContent>
+   573→              <div className="h-64">
+   574→                <ResponsiveContainer width="100%" height="100%">
+   575→                  <BarChart data={data.subCityCoverage} margin={{ top: 4, right: 8, bottom: 0, left: -14 }}>
+   576→                    <CartesianGrid strokeDasharray="3 3" stroke="#0d948818" vertical={false} />
+   577→                    <XAxis dataKey="subCity" tick={{ fontSize: 11, fill: '#134e4a' }} interval={0} />
+   578→                    <YAxis tick={{ fontSize: 10, fill: '#134e4a' }} allowDecimals={false} />
+   579→                    <Tooltip contentStyle={chartTooltipStyle} />
+   580→                    <Legend wrapperStyle={{ fontSize: 11 }} />
+   581→                    <Bar dataKey="Industry" stackId="cov" fill={MODULE_COLORS.Industry} />
+   582→                    <Bar dataKey="Hotel" stackId="cov" fill={MODULE_COLORS.Hotel} />
+   583→                    <Bar dataKey="Health" stackId="cov" fill={MODULE_COLORS.Health} />
+   584→                    <Bar dataKey="Education" stackId="cov" fill={MODULE_COLORS.Education} />
+   585→                    <Bar dataKey="Agriculture" stackId="cov" fill={MODULE_COLORS.Agriculture} />
+   586→                    <Bar dataKey="Small Enterprise" stackId="cov" fill={MODULE_COLORS['Small Enterprise']} radius={[6, 6, 0, 0]} />
+   587→                  </BarChart>
+   588→                </ResponsiveContainer>
+   589→              </div>
+   590→              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+   591→                {data.subCityCoverage.map((s) => (
+   592→                  <div key={s.subCity} className="rounded-xl border border-teal-100 bg-teal-50/50 p-2.5 text-center">
+   593→                    <p className="truncate text-xs font-bold text-teal-900">{s.subCity}</p>
+   594→                    <p className="text-lg font-extrabold text-teal-950">{fmt(s.total)}</p>
+   595→                    <p className="text-[10px] text-teal-900/50">records</p>
+   596→                  </div>
+   597→                ))}
+   598→              </div>
+   599→            </CardContent>
+   600→          </Card>
+   601→
+   602→          {/* ============ Monthly trend ============ */}
+   603→          <Card className="card-lift rounded-2xl border-teal-100">
+   604→            <CardHeader className="pb-2">
+   605→              <CardTitle className="flex items-center gap-2 text-base">
+   606→                <BarChart3 className="h-4 w-4 text-teal-600" />
+   607→                Surveys Collected — Last 6 Months
+   608→              </CardTitle>
+   609→              <CardDescription>Monthly submission trend across all modules</CardDescription>
+   610→            </CardHeader>
+   611→            <CardContent>
+   612→              <div className="h-64">
+   613→                <ResponsiveContainer width="100%" height="100%">
+   614→                  <AreaChart data={data.monthly} margin={{ top: 4, right: 8, bottom: 0, left: -14 }}>
+   615→                    <defs>
+   616→                      {Object.entries(MODULE_COLORS).map(([k, c]) => (
+   617→                        <linearGradient key={k} id={`grad-${k}`} x1="0" y1="0" x2="0" y2="1">
+   618→                          <stop offset="0%" stopColor={c} stopOpacity={0.55} />
+   619→                          <stop offset="100%" stopColor={c} stopOpacity={0.05} />
+   620→                        </linearGradient>
+   621→                      ))}
+   622→                    </defs>
+   623→                    <CartesianGrid strokeDasharray="3 3" stroke="#0d948818" vertical={false} />
+   624→                    <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#134e4a' }} interval={0} />
+   625→                    <YAxis tick={{ fontSize: 10, fill: '#134e4a' }} allowDecimals={false} />
+   626→                    <Tooltip contentStyle={chartTooltipStyle} />
+   627→                    <Legend wrapperStyle={{ fontSize: 11 }} />
+   628→                    {Object.entries(MODULE_COLORS).map(([k, c]) => (
+   629→                      <Area
+   630→                        key={k}
+   631→                        type="monotone"
+   632→                        dataKey={k}
+   633→                        stackId="trend"
+   634→                        stroke={c}
+   635→                        fill={`url(#grad-${k})`}
+   636→                        strokeWidth={2}
+   637→                      />
+   638→                    ))}
+   639→                  </AreaChart>
+   640→                </ResponsiveContainer>
+   641→              </div>
+   642→            </CardContent>
+   643→          </Card>
+   644→
+   645→          <p className="pb-2 text-center text-[11px] text-teal-900/45">
+   646→            Insights refresh automatically as surveys are collected — shared with the Dhibayyuu Sub-City administration office.
+   647→          </p>
+   648→        </>
+   649→      )}
+   650→    </div>
+   651→  );
+   652→}
+   653→
