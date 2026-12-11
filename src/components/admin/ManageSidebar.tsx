@@ -18,7 +18,6 @@ import {
   Menu,
   PieChart,
   RefreshCw,
-  Rocket,
   Shield,
   SlidersHorizontal,
   Sprout,
@@ -148,25 +147,21 @@ interface SidebarNavProps {
 
 /** Vertical list of ALL management pages — collapsible, fully folded at load:
  *  no group opens by itself, fading hairlines separate the tabs.
- *  Sector modules sit directly under the sidebar; initiative modules (e.g. Small
- *  Enterprise) are listed inside the expandable "Initiatives" tab — expanding it
- *  shows the initiatives, each unfolding to its Survey/Records/Stats/Goals pages.
+ *  Sector modules sit under the "Data Collection" band; city-initiative modules
+ *  (Small Enterprise, Bussa Goonofa / Charity) follow as plain top-level groups;
+ *  Administration closes the list.
  *  Styled for the light porcelain sidebar. */
 export function SidebarNav({ activeTab, onSelect, isAdmin, allowedTabs }: SidebarNavProps) {
   const groups = React.useMemo(() => visibleGroups(isAdmin, allowedTabs ?? null), [isAdmin, allowedTabs]);
   const dataGroups = groups.filter((g) => g.section === 'data');
-  const initiativeModules = groups.filter((g) => g.section === 'initiatives');
+  const moduleGroups = groups.filter((g) => g.section === 'initiatives');
   const adminGroups = groups.filter((g) => !g.section || g.section === 'admin');
 
-  const activeModuleKey = initiativeModules.find((m) => m.items.some((i) => i.tab === activeTab))?.key;
-  const activePlainGroup = groups
-    .filter((g) => g.section !== 'initiatives')
-    .find((g) => g.items.some((i) => i.tab === activeTab))?.key;
+  const activePlainGroup = groups.find((g) => g.items.some((i) => i.tab === activeTab))?.key;
 
   // At load time nothing is unfolded — every group starts collapsed until the
   // user opens it, no matter which page is currently active.
   const [openGroups, setOpenGroups] = React.useState<string[]>([]);
-  const [openModules, setOpenModules] = React.useState<string[]>([]);
 
   // After load, navigation that lands inside a folded area unfolds exactly that
   // path. The first run is skipped so loading never opens a group; afterwards it
@@ -177,13 +172,10 @@ export function SidebarNav({ activeTab, onSelect, isAdmin, allowedTabs }: Sideba
       mountedRef.current = true;
       return;
     }
-    if (activeModuleKey) {
-      setOpenGroups((prev) => (prev.includes('initiatives') ? prev : [...prev, 'initiatives']));
-      setOpenModules((prev) => (prev.includes(activeModuleKey) ? prev : [...prev, activeModuleKey]));
-    } else if (activePlainGroup) {
+    if (activePlainGroup) {
       setOpenGroups((prev) => (prev.includes(activePlainGroup) ? prev : [...prev, activePlainGroup]));
     }
-  }, [activeModuleKey, activePlainGroup]);
+  }, [activePlainGroup]);
 
   const renderPageButtons = (items: NavItem[]) => (
     <div className="space-y-0.5 pl-3">
@@ -251,59 +243,7 @@ export function SidebarNav({ activeTab, onSelect, isAdmin, allowedTabs }: Sideba
       )}
       {dataGroups.map((group) => renderModuleGroup(group))}
 
-      {initiativeModules.length > 0 && (
-        <AccordionItem value="initiatives" className="mt-3 rounded-xl border-b-0">
-          <AccordionTrigger
-            className={cn(
-              'items-center gap-2 rounded-xl px-2.5 py-2.5 text-[13px] font-bold no-underline transition-colors hover:bg-emerald-900/[0.06] hover:no-underline data-[state=open]:bg-emerald-900/[0.06] [&>svg]:size-3.5 [&>svg]:shrink-0 [&>svg]:translate-y-0 [&>svg]:text-emerald-700/50',
-              activeModuleKey && 'bg-emerald-900/[0.06]'
-            )}
-          >
-            <span className="flex min-w-0 items-center gap-2">
-              <span
-                className={cn(
-                  'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-all',
-                  activeModuleKey
-                    ? 'bg-brand-gradient text-white shadow-md shadow-emerald-600/25'
-                    : 'bg-emerald-800/10 text-emerald-800'
-                )}
-              >
-                <Rocket className="h-3.5 w-3.5" />
-              </span>
-              <span className="truncate uppercase tracking-wide text-emerald-950/75">Initiatives</span>
-            </span>
-          </AccordionTrigger>
-          <AccordionContent className="pb-1.5 pt-0.5">
-            {/* Expandable list of initiatives — one nested accordion per initiative module. */}
-            <Accordion type="multiple" value={openModules} onValueChange={setOpenModules} className="w-full">
-              {initiativeModules.map((module) => {
-                const ModuleIcon = module.icon;
-                const isModuleActive = module.key === activeModuleKey;
-                return (
-                  <AccordionItem key={module.key} value={module.key} className="rounded-xl border-b-0">
-                    <AccordionTrigger
-                      className={cn(
-                        'items-center gap-2 rounded-lg px-2 py-2 text-[12px] font-semibold no-underline transition-colors hover:bg-emerald-900/[0.06] hover:no-underline data-[state=open]:bg-emerald-900/[0.06] [&>svg]:size-3 [&>svg]:shrink-0 [&>svg]:translate-y-0 [&>svg]:text-emerald-700/50',
-                        isModuleActive && 'bg-emerald-900/[0.06]'
-                      )}
-                    >
-                      <span className="flex min-w-0 items-center gap-2">
-                        <ModuleIcon
-                          className={cn('h-3.5 w-3.5 shrink-0', isModuleActive ? 'text-emerald-700' : 'text-emerald-800/70')}
-                        />
-                        <span className="truncate text-emerald-950/80">{module.label}</span>
-                      </span>
-                    </AccordionTrigger>
-                    <AccordionContent className="pb-1 pt-0.5">
-                      {renderPageButtons(module.items)}
-                    </AccordionContent>
-                  </AccordionItem>
-                );
-              })}
-            </Accordion>
-          </AccordionContent>
-        </AccordionItem>
-      )}
+      {moduleGroups.map((group) => renderModuleGroup(group))}
 
       {adminGroups.map((group) => renderModuleGroup(group))}
     </Accordion>
